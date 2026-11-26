@@ -317,7 +317,11 @@ pre code {
 
 .publications {
   margin-top: 0.5rem;
-  margin-bottom: 1rem; /* Alternative to publications + publications */
+  margin-bottom: 1.5rem; /* Alternative to publications + publications */
+}
+
+.publications:last-child {
+  margin-bottom: 0rem;
 }
 
 h2 {
