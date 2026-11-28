@@ -507,3 +507,5 @@ h2 {
 .quotes p:last-child {
   margin-bottom: 0;
 }
+
+.nobreak { white-space: nowrap; }
