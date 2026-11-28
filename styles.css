@@ -169,7 +169,7 @@ h1 {
   /* font-size: 1.95rem; */
   /* font-stretch: expanded; */
   /* white-space: nowrap; */
-  font-weight: 400;
+  font-weight: 300;
   color: var(--accent-deep);
   border-bottom: 3px double var(--border-color);
   padding: 0 0 0.6rem;

@@ -44,10 +44,10 @@
 
     <section class="bio">
       <p>
-        The signal in MRI data is the relaxation of the transverse bulk magnetization vector <i>M</i><sub><i>xy</i></sub>. To get different signal from different locations of the body, <i>gradient</i> fields are applied. Gradients are spatially dependent additions to the main magnetic field <b>B</b><sub>0</sub>: <span class="nobreak"><b>B</b>(<b>r</b>) = (<i>B</i><sub>0</sub> + <b>G</b> &middot; <b>r</b>)&thinsp;<b>ẑ</b></span>. This makes the Larmor frequency as well as the relaxation parameters spatially dependent as well. The signal picked up by the receiver coils become an integral over space due to the spatial variance, and this can be interpreted as a Fourier transform. The Fourier transform domain of position is called reciprocal or <i>k</i>-space.
+        The signal in MRI data is the relaxation of the transverse bulk magnetization <i>M</i><sub><i>xy</i></sub>. To get different signal from different locations of the body, <i>gradient</i> fields are applied. Gradients are spatially dependent additions to the main magnetic field <b>B</b><sub>0</sub>: <span class="nobreak"><b>B</b>(<b>r</b>) = (<i>B</i><sub>0</sub> + <b>G</b> &middot; <b>r</b>)&thinsp;<b>ẑ</b></span>. This makes the Larmor frequency as well as the relaxation parameters spatially dependent as well. The signal picked up by the receiver coils become an integral over space due to the spatial variance, and this can be interpreted as a Fourier transform. The Fourier transform domain of position is called reciprocal or <i>k</i>-space.
       </p>
       <p>
-        By judicious applications of gradients in all three dimensions—denoted the slice selection (S) direction, the readout (R) direction, and phase encoding (P) direction—as well as radiofrequency (RF) pulses, <i>k</i>-space can be sampled in a controlled fashion. The receiver coils can be timed to acquire (ACQ) data exactly when the desired position in <i>k</i>-space is reached.
+        By judicious applications of gradients in all three dimensions—denoted the slice selection (S) direction, the readout (R) direction, and phase encoding (P) direction—as well as radiofrequency (RF) pulses, <i>k</i>-space can be sampled in a controlled fashion. The <i>k</i>-space trajectory is <span class="nobreak"><b>k</b> = (&gamma;/2&pi;) &int; <i>dt</i> <b>G</b>(<i>t</i>).</span> The receiver coils can be timed to acquire (ACQ) data exactly when the desired position in <i>k</i>-space is reached.
       </p>
     </section>
 
@@ -195,7 +195,7 @@
           if (Math.abs(d) <= p.w / 2) wf.RF[m] += p.fl / 180 * sinc(d / (p.w / 4)) * (0.54 + 0.46 * Math.cos(Math.PI * d / (p.w / 2)));
         }
       }
-      return { T: Tend, L, adc, wf, M, kxi, kyi, NS, smp, lines, t90: rf[0].c };
+      return { T: Tend, L, adc, wf, M, kxi, kyi, NS, smp, lines, t90: rf[0].c, rf };
     }
 
     // ---------- State ----------
@@ -252,7 +252,7 @@
 
     // ---------- Sequence diagram ----------
     function drawSeq() {
-      const f = fontInfo(), fs = f.fs, W = cv1.clientWidth, rh = 50, top = 8, H = top + 5 * rh + 44;
+      const f = fontInfo(), fs = f.fs, W = cv1.clientWidth, rh = 50, top = Math.round(fs * 1.1), H = top + 5 * rh + 44;
       setup(cv1, c1, W, H);
       const ml = 62, mr = 12, pw = W - ml - mr, T = shot.T, X = t => ml + t / T * pw;
       const rows = [['RF', null, 'RF'], ['G', 'S', 'S'], ['G', 'P', 'P'], ['G', 'R', 'R'], ['Acq', null, 'Acq']];
@@ -273,6 +273,13 @@
         [['RF', 0], ['S', 1], ['P', 2], ['R', 3]].forEach(([key, k]) => { c1.strokeStyle = COL[key]; wave(key, k); });
         c1.fillStyle = COL.ADC; c1.strokeStyle = COL.ADC;
         for (const [t0, t1] of shot.adc) { c1.globalAlpha = a * 0.7; c1.fillRect(X(t0), yc(4) - 9, Math.max(1, X(t1) - X(t0)), 18); }
+        c1.globalAlpha = a; c1.fillStyle = f.txt; c1.textAlign = 'center'; c1.textBaseline = 'bottom';
+        shot.rf.forEach((p, i) => {
+          if (seq === 'fse' && ETL === 16 && i > 1) return; // label only the 90° and first 180°
+          const std = p.fl === 90 || p.fl === 180;
+          c1.font = `${std ? '' : 'italic '}${fs}px ${f.font}`;
+          c1.fillText(std ? p.fl + '°' : 'α', X(p.c), yc(0) - p.fl / 180 * amp - 3);
+        });
         if (ghost) {
           c1.globalAlpha = 0.18; c1.lineWidth = 0.6; c1.strokeStyle = COL.P;
           for (const l of shot.L) if (l.ghost) for (let q = -4; q <= 4; q++) {
@@ -299,8 +306,8 @@
         }
       };
       tk(fs * 0.25, minor, false); tk(fs * 0.4375, step, true);
-      c1.fillStyle = f.txt; c1.font = `${fs}px ${f.font}`; c1.textAlign = 'center'; c1.textBaseline = 'middle';
-      label(c1, 't', ' (ms)', ml + pw / 2, H - 10, 0, f, 'center', false, true);
+      // c1.fillStyle = f.txt; c1.font = `${fs}px ${f.font}`; c1.textAlign = 'center'; c1.textBaseline = 'middle';
+      // label(c1, 't', ' (ms)', ml + pw / 2, H - 10, 0, f, 'center', false, true);
     }
 
     // ---------- k-space ----------
