@@ -81,9 +81,47 @@
 
     /* ---------- APOD ---------- */
     .apod-media { margin-bottom: 0.9rem; }
+    .apod-media a { display: block; }
     .apod-media img { display: block; width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--border-color); }
     .apod-media iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 4px; }
+    .apod-media .status { margin-top: 0.5rem; margin-bottom: 0; font-size: 0.9rem; }
+    .apod-title { margin-bottom: 0.3rem; }
     .apod-meta { color: var(--muted-color); font-size: 0.85rem; margin-bottom: 0.9rem; }
+    .apod-text { margin-bottom: 0.9rem; }
+    .apod-text:last-child { margin-bottom: 0; }
+
+    /* ---------- Wikipedia ---------- */
+    .wiki-block + .wiki-block { margin-top: 1.75rem; }
+    .wiki-block h3 { margin-bottom: 0.6rem; }
+    .wiki-meta { color: var(--muted-color); font-size: 0.85rem; margin-bottom: 0.9rem; }
+    .wiki-title { margin-bottom: 0.2rem; }
+    .wiki-text { margin-bottom: 0.9rem; }
+    .wiki-text:last-child, .wiki-meta:last-child { margin-bottom: 0; }
+
+    .wiki-tfa { display: flex; gap: 1.1rem; align-items: flex-start; }
+    .wiki-tfa > a { flex: 0 0 auto; }
+    .wiki-tfa img { display: block; width: 200px; height: auto; border-radius: 4px; border: 1px solid var(--border-color); }
+    .wiki-tfa-body { flex: 1; min-width: 0; }
+
+    .wiki-media { margin-bottom: 0.9rem; }
+    .wiki-media a { display: block; }
+    .wiki-media img { display: block; width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--border-color); }
+
+    .otd-list { list-style: none; }
+    .otd-list li { display: flex; gap: 1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--border-color); }
+    .otd-list li:first-child { padding-top: 0; }
+    .otd-list li:last-child { border-bottom: none; padding-bottom: 0; }
+    .otd-year { flex: 0 0 4.5rem; color: var(--accent-deep); font-variant-numeric: tabular-nums; }
+    .otd-body { flex: 1; min-width: 0; }
+    .otd-body p { margin-bottom: 0.3rem; }
+    .otd-body p:last-child { margin-bottom: 0; }
+    .otd-related { color: var(--muted-color); font-size: 0.85rem; }
+
+    @media (max-width: 520px) {
+      .wiki-tfa { flex-direction: column; }
+      .wiki-tfa img { width: 100%; }
+      .otd-year { flex-basis: 3.8rem; }
+    }
 
     @media (prefers-reduced-motion: reduce) {
       .fill, .arrow { transition: none; }
@@ -116,16 +154,34 @@
       <h2>Astronomy Picture of the Day</h2>
       <div id="apod"><p class="status">Loading picture&hellip;</p></div>
     </section>
+
+    <section class="publications">
+      <h2>Today in Wikipedia</h2>
+
+      <div class="wiki-block">
+        <h3>Featured article</h3>
+        <div id="wikiTfa"><p class="status">Loading article&hellip;</p></div>
+      </div>
+
+      <div class="wiki-block">
+        <h3>Featured picture</h3>
+        <div id="wikiImage"><p class="status">Loading picture&hellip;</p></div>
+      </div>
+
+      <div class="wiki-block">
+        <h3>On this day</h3>
+        <div id="wikiOtd"><p class="status">Loading events&hellip;</p></div>
+      </div>
+
+      <p class="note">Content from <a href="https://en.wikipedia.org/wiki/Main_Page" target="_blank" rel="noopener">Wikipedia</a>, available under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>; pictures carry their own licences.</p>
+    </section>
   </main>
 
 
   <script>
     (() => {
       // ---------- Settings ----------
-      // Note: this key is visible to anyone who views the page source. For NASA's
-      // free APOD key that is low-stakes, but don't reuse it anywhere important.
-      const NASA_KEY = 'gJzWNMGbzrmGb6LKbTkFPKRD6npBCCCNK6dN6phL';
-      const NASA_APOD_URL = `https://science.nasa.gov/wp-json/wp/v2/apod-basic/?api_key=${NASA_KEY}`;
+      const NASA_APOD_URL = 'https://science.nasa.gov/wp-json/wp/v2/apod-basic/?per_page=3';
       const CITY_ID = 6182962; // Windsor, ON in OpenWeatherMap's database
       const TZ = 'America/Toronto';
       const QUOTE_URL = 'https://zenquotes.io/api/random';
@@ -392,99 +448,133 @@
       }
 
       // ---------- APOD (science.nasa.gov apod-basic) ----------
+      // Fields in this API: date, title, permalink, media_type, explanation, hdurl
+      // (full-size image), basic_html (the classic APOD page). Note that `url` is
+      // the page address, NOT the image, so it is never used as an image source.
       function stripHtml(html) {
         if (!html) return '';
-        const tmp = document.createElement('div');
-        tmp.innerHTML = html;
-        return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+        const doc = new DOMParser().parseFromString(String(html), 'text/html');
+        return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
       }
 
-      function extractEmbedUrl(d) {
-        if (d.basic_html) {
-          const match = d.basic_html.match(/https?:\/\/(?:www\.)?(?:youtube(?:-nocookie)?\.com\/embed\/|player\.vimeo\.com\/video\/)[^\s"'<>]+/i);
-          if (match) return match[0];
-        }
-        return d.url || '';
+      function safeUrl(u, base) {
+        try {
+          const x = new URL(u, base);
+          return /^https?:$/.test(x.protocol) ? x.href : '';
+        } catch (e) { return ''; }
       }
 
-      function parseApodDate(rawDate) {
-        if (!rawDate) return null;
-        const clean = String(rawDate).slice(0, 10);
-        const [y, m, dd] = clean.split('-').map(Number);
+      function parseApodDate(raw) {
+        if (!raw) return null;
+        const [y, m, dd] = String(raw).slice(0, 10).split('-').map(Number);
         if (!y || !m || !dd) return null;
         return new Date(y, m - 1, dd).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+      }
+
+      // Newest entry that is not dated in the future (Toronto time)
+      function pickLatest(raw) {
+        const list = (Array.isArray(raw) ? raw : [raw]).filter(Boolean);
+        const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+        const ok = list.filter(d => !d.date || String(d.date).slice(0, 10) <= todayKey);
+        const pool = ok.length ? ok : list;
+        pool.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        return pool[0];
+      }
+
+      // Image credit isn't a field in this API; it only appears in the page HTML.
+      function extractCredit(page) {
+        if (!page) return '';
+        const text = (page.body.textContent || '').replace(/\s+/g, ' ');
+        const m = text.match(/(?:Image|Video|Illustration)\s+Credits?(?:\s*(?:&|and)\s*Copyright)?\s*:\s*(.+?)(?=\s*Explanation:|$)/i);
+        const c = m ? m[1].trim() : '';
+        return c && c.length <= 200 ? c : '';
+      }
+
+      function buildMedia(d, page, title, pageUrl) {
+        const media = el('div', 'apod-media');
+        const type = (d.media_type || '').toLowerCase();
+        const pageImg = page && page.querySelector('img[src]');
+        const imgUrl = safeUrl(d.hdurl, pageUrl) || (pageImg ? safeUrl(pageImg.getAttribute('src'), pageUrl) : '');
+
+        const addImage = () => {
+          const a = el('a');
+          a.href = pageUrl; a.target = '_blank'; a.rel = 'noopener';
+          const img = el('img');
+          img.src = imgUrl; img.alt = title; img.loading = 'lazy';
+          a.append(img);
+          media.append(a);
+        };
+        const addLink = text => {
+          const p = el('p', 'status', text + ' ');
+          const a = el('a', '', 'Open it on NASA\u2019s site');
+          a.href = pageUrl; a.target = '_blank'; a.rel = 'noopener';
+          p.append(a);
+          media.append(p);
+        };
+
+        if (type === 'video' || type === 'iframe') {
+          const frame = page && page.querySelector('iframe[src]');
+          const embed = frame ? safeUrl(frame.getAttribute('src'), pageUrl) : '';
+          if (embed) {
+            const f = el('iframe');
+            f.src = embed; f.title = title; f.allowFullscreen = true; f.loading = 'lazy';
+            f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups');
+            media.append(f);
+          } else if (imgUrl) {
+            addImage();
+            addLink('Today\u2019s entry is a video or interactive.');
+          } else {
+            addLink('Today\u2019s entry is a video or interactive that cannot be embedded here.');
+          }
+        } else if (imgUrl) {
+          addImage();
+        } else {
+          addLink('No image is available for this entry.');
+        }
+        return media;
       }
 
       async function loadApod() {
         const box = $('apod');
         try {
-          const raw = await getJson(NASA_APOD_URL);
-          const d = Array.isArray(raw) ? raw[0] : raw;
+          const d = pickLatest(await getJson(NASA_APOD_URL));
           if (!d) throw new Error('Empty APOD response');
 
+          const title = stripHtml(d.title) || 'Astronomy Picture of the Day';
+          const pageUrl = safeUrl(d.permalink || d.url, 'https://science.nasa.gov/') || 'https://science.nasa.gov/apod/';
+          const page = d.basic_html ? new DOMParser().parseFromString(d.basic_html, 'text/html') : null;
+
           box.textContent = '';
+          box.append(buildMedia(d, page, title, pageUrl));
+          box.append(el('h3', 'apod-title', title));
 
-          const titleText = stripHtml(d.title) || 'Astronomy Picture of the Day';
-          const pageUrl = d.permalink || d.url || 'https://science.nasa.gov/apod/';
-          const mediaType = (d.media_type || '').toLowerCase();
-
-          const media = el('div', 'apod-media');
-          if (mediaType === 'video' || mediaType === 'iframe') {
-            const embedUrl = extractEmbedUrl(d);
-            if (embedUrl) {
-              const f = el('iframe');
-              f.src = embedUrl;
-              f.title = titleText;
-              f.allowFullscreen = true;
-              f.loading = 'lazy';
-              media.append(f);
-            } else {
-              const p = el('p', 'status', 'Today\u2019s video entry cannot be embedded here. ');
-              const a = el('a', '', 'Open it on NASA\u2019s site');
-              a.href = pageUrl; a.target = '_blank'; a.rel = 'noopener';
-              p.append(a);
-              media.append(p);
-            }
-          } else if (mediaType === 'image' || d.hdurl || d.url) {
-            const imgUrl = d.hdurl || d.url;
-            const img = el('img');
-            img.src = imgUrl;
-            img.alt = titleText;
-            media.append(img);
-          } else {
-            // Interactive entries are web pages, not pictures, so link to them instead
-            const p = el('p', 'status', 'Today\u2019s entry is interactive and cannot be shown here. ');
-            const a = el('a', '', 'Open it on NASA\u2019s site');
-            a.href = pageUrl; a.target = '_blank'; a.rel = 'noopener';
-            p.append(a);
-            media.append(p);
-          }
-          box.append(media);
-
-          box.append(el('h3', 'apod-title', titleText));
-
+          // Date · credit · links
+          const meta = el('p', 'apod-meta');
           const bits = [];
           const when = parseApodDate(d.date);
           if (when) bits.push(when);
-          const credit = stripHtml(d.copyright);
-          if (credit) bits.push('\u00A9 ' + credit);
-
-          const meta = el('p', 'apod-meta', bits.join(' \u00B7 '));
-          if (d.hdurl && d.hdurl !== d.url) {
-            if (bits.length) meta.append(' \u00B7 ');
-            const a = el('a', '', 'Full resolution');
-            a.href = d.hdurl; a.target = '_blank'; a.rel = 'noopener';
+          const credit = extractCredit(page);
+          if (credit) bits.push(credit);
+          meta.append(bits.join(' \u00B7 '));
+          const addLink = (text, href) => {
+            if (!href) return;
+            if (meta.textContent) meta.append(' \u00B7 ');
+            const a = el('a', '', text);
+            a.href = href; a.target = '_blank'; a.rel = 'noopener';
             meta.append(a);
-          } else if (pageUrl) {
-            if (bits.length) meta.append(' \u00B7 ');
-            const a = el('a', '', 'NASA APOD page');
-            a.href = pageUrl; a.target = '_blank'; a.rel = 'noopener';
-            meta.append(a);
-          }
+          };
+          const hd = safeUrl(d.hdurl, pageUrl);
+          if (hd && (d.media_type || '').toLowerCase() === 'image') addLink('Full resolution', hd);
+          addLink('NASA APOD page', pageUrl);
           box.append(meta);
 
-          const explanation = stripHtml(d.explanation).replace(/^Explanation:\s*/i, '');
-          box.append(el('p', 'apod-text', explanation));
+          // Explanation, keeping paragraph breaks if the API provides them
+          const expl = stripHtml(d.explanation).replace(/^Explanation:\s*/i, '');
+          if (expl) {
+            const paras = String(d.explanation || '').split(/\n\s*\n|<\/p>/i).map(stripHtml).filter(Boolean);
+            (paras.length > 1 ? paras.map(p => p.replace(/^Explanation:\s*/i, '')) : [expl])
+              .forEach(p => box.append(el('p', 'apod-text', p)));
+          }
         } catch (e) {
           console.error('APOD request failed:', e);
           box.textContent = '';
@@ -492,9 +582,151 @@
         }
       }
 
+      // ---------- Today in Wikipedia (api.wikimedia.org featured feed) ----------
+      // The feed has: tfa (featured article), image (featured picture), onthisday (events).
+      const WIKI_BASE = 'https://en.wikipedia.org/wiki/';
+      const INLINE_OK = new Set(['i', 'b', 'em', 'strong', 'sub', 'sup']);
+
+      // Titles can contain italics (e.g. film names); keep those tags, flatten everything else to text.
+      function richInto(target, html) {
+        const walk = (from, to) => {
+          for (const n of from.childNodes) {
+            if (n.nodeType === 3) { to.append(n.nodeValue); continue; }
+            if (n.nodeType !== 1) continue;
+            const t = n.tagName.toLowerCase();
+            if (t === 'script' || t === 'style') continue;
+            if (INLINE_OK.has(t)) { const e = document.createElement(t); walk(n, e); to.append(e); }
+            else walk(n, to);
+          }
+        };
+        walk(new DOMParser().parseFromString(html || '', 'text/html').body, target);
+        return target;
+      }
+
+      const pageLink = p =>
+        safeUrl(p && p.content_urls && p.content_urls.desktop && p.content_urls.desktop.page) ||
+        safeUrl(WIKI_BASE + encodeURIComponent(String((p && p.title) || '').replace(/ /g, '_')));
+
+      const yearLabel = y => (y < 0 ? (-y) + ' BC' : String(y));
+
+      function newTab(a) { a.target = '_blank'; a.rel = 'noopener'; return a; }
+      function linkEl(text, href) { const a = el('a', '', text); a.href = href; return newTab(a); }
+
+      function renderTfa(box, t) {
+        if (!t) throw new Error('no featured article in the feed');
+        const url = pageLink(t);
+        const name = t.normalizedtitle || t.title || 'Featured article';
+        const wrap = el('div', 'wiki-tfa');
+
+        const thumb = safeUrl(t.thumbnail && t.thumbnail.source);
+        if (thumb) {
+          const a = newTab(Object.assign(el('a'), { href: url }));
+          const img = el('img');
+          img.src = thumb; img.alt = name; img.loading = 'lazy';
+          a.append(img); wrap.append(a);
+        }
+
+        const body = el('div', 'wiki-tfa-body');
+        const h = el('p', 'wiki-title');
+        const link = linkEl('', url);
+        richInto(link, t.displaytitle || name);
+        h.append(link); body.append(h);
+        if (t.description) body.append(el('p', 'wiki-meta', t.description.charAt(0).toUpperCase() + t.description.slice(1)));
+        if (t.extract) body.append(el('p', 'wiki-text', t.extract));
+        const more = el('p', 'wiki-meta');
+        more.append(linkEl('Read the full article', url));
+        body.append(more);
+
+        wrap.append(body);
+        box.textContent = '';
+        box.append(wrap);
+      }
+
+      function renderImage(box, im) {
+        if (!im) throw new Error('no featured picture in the feed');
+        const full = safeUrl(im.image && im.image.source);
+        const src = safeUrl(im.thumbnail && im.thumbnail.source) || full;
+        const filePage = safeUrl(im.file_page);
+        const plainTitle = String(im.title || '').replace(/^File:/, '').replace(/_/g, ' ');
+        const desc = (im.description && im.description.text) || plainTitle;
+
+        box.textContent = '';
+        if (src) {
+          const media = el('div', 'wiki-media');
+          const img = el('img');
+          img.src = src; img.alt = desc.slice(0, 200); img.loading = 'lazy';
+          if (filePage || full) {
+            const a = newTab(Object.assign(el('a'), { href: filePage || full }));
+            a.append(img); media.append(a);
+          } else media.append(img);
+          box.append(media);
+        }
+        if (desc) box.append(el('p', 'wiki-text', desc));
+
+        const meta = el('p', 'wiki-meta');
+        const add = node => { if (meta.childNodes.length) meta.append(' \u00B7 '); meta.append(node); };
+        const artist = ((im.artist && im.artist.text) || '').replace(/\s+/g, ' ').trim();
+        if (artist && artist.length <= 200) add(artist);
+        if (im.license && im.license.type) {
+          const lu = safeUrl(im.license.url);
+          add(lu ? linkEl(im.license.type, lu) : im.license.type);
+        }
+        if (filePage) add(linkEl('Commons page', filePage));
+        if (full) add(linkEl('Full resolution', full));
+        if (meta.childNodes.length) box.append(meta);
+      }
+
+      function renderOtd(box, list) {
+        if (!Array.isArray(list) || !list.length) throw new Error('no events in the feed');
+        const ul = el('ul', 'otd-list');
+        [...list].sort((a, b) => (a.year ?? 0) - (b.year ?? 0)).forEach(ev => {
+          const li = el('li');
+          li.append(el('div', 'otd-year', ev.year != null ? yearLabel(ev.year) : ''));
+          const body = el('div', 'otd-body');
+          body.append(el('p', '', ev.text || ''));
+          const pages = (ev.pages || []).slice(0, 3).filter(p => pageLink(p));
+          if (pages.length) {
+            const rel = el('p', 'otd-related', 'Related: ');
+            pages.forEach((p, i) => {
+              if (i) rel.append(', ');
+              rel.append(linkEl(p.normalizedtitle || String(p.title || '').replace(/_/g, ' '), pageLink(p)));
+            });
+            body.append(rel);
+          }
+          li.append(body); ul.append(li);
+        });
+        box.textContent = '';
+        box.append(ul);
+      }
+
+      async function loadWiki() {
+        const key = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+          .format(new Date()).replace(/-/g, '/');
+        let feed = null, failure = null;
+        try { feed = await getJson(`https://api.wikimedia.org/feed/v1/wikipedia/en/featured/${key}`); }
+        catch (e) { failure = e; }
+
+        const show = (id, render, what, data) => {
+          const box = $(id);
+          try {
+            if (failure) throw failure;
+            render(box, data);
+          } catch (e) {
+            console.error(`Wikipedia ${what} failed:`, e);
+            box.textContent = '';
+            box.append(el('p', 'error', `Could not load ${what} from Wikipedia (${e && e.message}).`));
+          }
+        };
+
+        show('wikiTfa', renderTfa, 'the featured article', feed && feed.tfa);
+        show('wikiImage', renderImage, 'the featured picture', feed && feed.image);
+        show('wikiOtd', renderOtd, 'the events', feed && feed.onthisday);
+      }
+
       loadQuote();
       loadWeather();
       loadApod();
+      loadWiki();
     })();
   </script>
 </body>
