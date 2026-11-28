@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Today</title>
+
+  <link rel="icon" href="../favicon.png" type="image/png" sizes="64x64" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../styles.css" />
+
+  <style>
+    /* Page-specific additions; everything else comes from ../styles.css */
+    .status { color: var(--muted-color); }
+    .error { color: #a02020; }
+
+    /* ---------- Weather ---------- */
+    .now { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.1rem; margin-bottom: 1.25rem; }
+    .now-icon { font-size: 2.6rem; line-height: 1; }
+    .now-temp { font-size: 2.6rem; font-weight: 300; line-height: 1; color: var(--accent-deep); }
+    .now-meta { color: var(--muted-color); font-size: 0.95rem; line-height: 1.4; }
+    .now-meta p { margin: 0; }
+
+    .details { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.5rem; margin-bottom: 1.75rem; }
+    .details .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .details dt { color: var(--muted-color); font-size: 0.95rem; }
+    .details dd { text-align: right; font-variant-numeric: tabular-nums; }
+    .arrow { display: inline-block; margin-left: 0.35rem; transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1); }
+    .note { color: var(--muted-color); font-size: 0.8rem; margin-top: 0.75rem; margin-bottom: 0; }
+    @media (max-width: 600px) { .details { grid-template-columns: 1fr; } }
+
+    table.forecast { width: 100%; border-collapse: collapse; }
+    .forecast th {
+      text-align: left;
+      font-weight: 400;
+      font-style: italic;
+      font-size: 0.85rem;
+      color: var(--muted-color);
+      padding: 0 0.5rem 0.5rem 0;
+      border-bottom: 1px solid var(--text-color);
+    }
+    .forecast td {
+      padding: 0.7rem 0.5rem 0.7rem 0;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .forecast tr:last-child td { border-bottom: none; }
+    .forecast .day { width: 5.5rem; }
+    .forecast .ico { font-size: 1.4rem; width: 2.2rem; }
+    .forecast .num { text-align: right; width: 2.8rem; font-variant-numeric: tabular-nums; }
+    .forecast .lo { color: var(--muted-color); }
+    .forecast .pop { color: var(--accent-color); font-size: 0.9rem; width: 3rem; text-align: right; }
+    .forecast .rangecell { width: 100%; min-width: 4rem; padding-right: 0.75rem; padding-left: 0.5rem; }
+
+    .track { position: relative; height: 6px; background: #ece8e2; border-radius: 3px; }
+    .fill {
+      position: absolute;
+      top: 0; bottom: 0;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #4d8fc2, #fb9929);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .loaded .fill { transform: scaleX(1); }
+
+    @media (max-width: 520px) {
+      .forecast .pop, .forecast th.pop { display: none; }
+      .forecast .day { width: 4.2rem; }
+    }
+
+    /* ---------- APOD ---------- */
+    .apod-media { margin-bottom: 0.9rem; }
+    .apod-media img { display: block; width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--border-color); }
+    .apod-media iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 4px; }
+    .apod-meta { color: var(--muted-color); font-size: 0.85rem; margin-bottom: 0.9rem; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .fill, .arrow { transition: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header>
+      <p style="margin-bottom: 0.5rem;"><a href="../">&larr; Back to Home</a></p>
+      <h1 id="today">&nbsp;</h1>
+    </header>
+
+    <section class="bio">
+      <div class="quotes" aria-live="polite">
+        <p>
+          <i id="quoteText" class="status">Loading quote&hellip;</i><br>
+          <span id="quoteBy"></span>
+        </p>
+      </div>
+    </section>
+
+    <section class="publications">
+      <h2>Weather in Windsor</h2>
+      <div id="weather"><p class="status">Loading forecast&hellip;</p></div>
+    </section>
+
+    <section class="publications">
+      <h2>Astronomy Picture of the Day</h2>
+      <div id="apod"><p class="status">Loading picture&hellip;</p></div>
+    </section>
+  </main>
+
+
+  <script>
+    (() => {
+      // ---------- Settings ----------
+      // Note: this key is visible to anyone who views the page source. For NASA's
+      // free APOD key that is low-stakes, but don't reuse it anywhere important.
+      const NASA_KEY = 'gJzWNMGbzrmGb6LKbTkFPKRD6npBCCCNK6dN6phL';
+      const NASA_APOD_URL = `https://science.nasa.gov/wp-json/wp/v2/apod-basic/?api_key=${NASA_KEY}`;
+      const CITY_ID = 6182962; // Windsor, ON in OpenWeatherMap's database
+      const TZ = 'America/Toronto';
+      const QUOTE_URL = 'https://zenquotes.io/api/random';
+      // Also visible in page source; fine for a free key, but regenerate it if it is ever abused.
+      const OWM_KEY = 'd646fe9590c7e06e1478fc0fee234d21';
+
+      const $ = id => document.getElementById(id);
+      const el = (tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      };
+
+      // ---------- Date headline ----------
+      const now = new Date();
+      const title = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: TZ });
+      $('today').textContent = title;
+      document.title = title;
+
+      // ---------- Quote ----------
+      // ZenQuotes does not send CORS headers, so a direct browser request is
+      // usually blocked. Try direct first, then a public CORS proxy, then a
+      // small built-in list so the page never shows an empty slot.
+      const FALLBACK = [
+        { q: 'The profound study of nature is the most fertile source of mathematical discovery.', a: 'Joseph Fourier' },
+        { q: 'Nothing in life is to be feared, it is only to be understood.', a: 'Marie Curie' },
+        { q: 'The important thing is not to stop questioning.', a: 'Albert Einstein' }
+      ];
+
+      async function getJson(url) {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }
+
+      async function fetchQuote() {
+        const attempts = [
+          { url: QUOTE_URL, src: 'zenquotes.io' },
+          { url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(QUOTE_URL), src: 'zenquotes.io via proxy' }
+        ];
+        for (const t of attempts) {
+          try {
+            const d = await getJson(t.url);
+            if (Array.isArray(d) && d[0] && d[0].q) return { q: d[0].q, a: d[0].a, src: t.src };
+          } catch (e) { /* try the next one */ }
+        }
+        const f = FALLBACK[Math.floor(Math.random() * FALLBACK.length)];
+        return { ...f, src: 'offline list: ZenQuotes could not be reached' };
+      }
+
+      async function loadQuote() {
+        const q = $('quoteText');
+        q.className = 'status';
+        const res = await fetchQuote();
+        q.className = '';
+        q.textContent = '\u201C' + res.q + '\u201D';
+        $('quoteBy').textContent = '\u2014 ' + res.a;
+      }
+
+      // ---------- Weather (OpenWeatherMap only) ----------
+      const owm = path =>
+        getJson(`https://api.openweathermap.org/data/2.5/${path}?id=${CITY_ID}&appid=${OWM_KEY}&units=metric`);
+      const deg = n => { const r = Math.round(n); return (r < 0 ? '\u2212' : '') + Math.abs(r) + '\u00B0'; };
+      const clock = unix => new Date(unix * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: TZ });
+      const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+      const compass = d => COMPASS[Math.round(d / 22.5) % 16];
+      const kmh = ms => Math.round(ms * 3.6) + '\u2009km/h';
+
+      // OpenWeatherMap condition id -> emoji
+      function owmEmoji(id, night) {
+        if (id >= 200 && id < 300) return '\u26C8\uFE0F';
+        if (id >= 300 && id < 400) return '\uD83C\uDF26\uFE0F';
+        if (id >= 500 && id < 600) return '\uD83C\uDF27\uFE0F';
+        if (id >= 600 && id < 700) return '\u2744\uFE0F';
+        if (id >= 700 && id < 800) return '\uD83C\uDF2B\uFE0F';
+        if (id === 800) return night ? '\uD83C\uDF19' : '\u2600\uFE0F';
+        if (id === 801) return night ? '\u2601\uFE0F' : '\uD83C\uDF24\uFE0F';
+        if (id === 802) return '\u26C5';
+        return '\u2601\uFE0F';
+      }
+
+      function countUp(node, to, ms) {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { node.textContent = deg(to); return; }
+        const t0 = performance.now();
+        const step = t => {
+          const p = Math.min((t - t0) / ms, 1), e = 1 - Math.pow(1 - p, 3);
+          node.textContent = deg(to * e);
+          if (p < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+
+      function row(dl, label, value) {
+        const r = el('div', 'row');
+        r.append(el('dt', '', label));
+        const dd = el('dd');
+        if (value instanceof Node) dd.append(value); else dd.textContent = value;
+        r.append(dd);
+        dl.append(r);
+      }
+
+      // The free forecast is 3-hour steps for 5 days. Group them into local calendar days.
+      function dailyFrom(list, curTemp) {
+        const keyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+        const hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', hourCycle: 'h23' });
+        const days = new Map();
+        for (const it of list) {
+          const d = new Date(it.dt * 1000);
+          const key = keyFmt.format(d), hr = +hourFmt.format(d);
+          let day = days.get(key);
+          if (!day) { day = { lo: Infinity, hi: -Infinity, pop: 0, n: 0, id: 800, dist: Infinity }; days.set(key, day); }
+          day.lo = Math.min(day.lo, it.main.temp_min);
+          day.hi = Math.max(day.hi, it.main.temp_max);
+          day.pop = Math.max(day.pop, it.pop || 0);
+          day.n++;
+          // Representative condition: the step closest to early afternoon
+          if (Math.abs(hr - 13) < day.dist) { day.dist = Math.abs(hr - 13); day.id = it.weather[0].id; }
+        }
+        const out = [...days.entries()].filter(([, d], i) => i === 0 || d.n >= 4);
+        if (out.length && curTemp != null) { // today's row also covers the temperature right now
+          out[0][1].lo = Math.min(out[0][1].lo, curTemp);
+          out[0][1].hi = Math.max(out[0][1].hi, curTemp);
+        }
+        return out;
+      }
+
+      // Plain-language label for a condition id (used as the emoji's text alternative)
+      function owmWord(id) {
+        if (id >= 200 && id < 300) return 'Thunderstorm';
+        if (id >= 300 && id < 400) return 'Drizzle';
+        if (id >= 500 && id < 600) return 'Rain';
+        if (id >= 600 && id < 700) return 'Snow';
+        if (id >= 700 && id < 800) return 'Fog or haze';
+        if (id === 800) return 'Clear';
+        if (id <= 802) return 'Partly cloudy';
+        return 'Cloudy';
+      }
+
+      function renderCurrent(box, o) {
+        const w = o.weather[0];
+        const desc = w.description.charAt(0).toUpperCase() + w.description.slice(1);
+
+        const nowRow = el('div', 'now');
+        const icon = el('div', 'now-icon', owmEmoji(w.id, w.icon.endsWith('n')));
+        icon.setAttribute('role', 'img');
+        icon.setAttribute('aria-label', desc);
+        nowRow.append(icon);
+        const temp = el('div', 'now-temp', deg(0));
+        nowRow.append(temp);
+        const meta = el('div', 'now-meta');
+        meta.append(
+          el('p', '', desc),
+          el('p', '', `${o.name}, ${o.sys.country}`),
+          el('p', '', `Observed ${clock(o.dt)}`)
+        );
+        nowRow.append(meta);
+        box.append(nowRow);
+        countUp(temp, o.main.temp, 900);
+
+        const dl = el('dl', 'details');
+        row(dl, 'Feels like', deg(o.main.feels_like));
+        row(dl, 'Humidity', o.main.humidity + '%');
+        row(dl, 'Observed low', deg(o.main.temp_min));
+        row(dl, 'Observed high', deg(o.main.temp_max));
+
+        const hasDir = o.wind.deg != null;
+        const wind = el('span', '', kmh(o.wind.speed) + (hasDir ? ' ' + compass(o.wind.deg) : ''));
+        if (hasDir) {
+          // Points the way the wind is blowing (the API gives the direction it comes from)
+          const arrow = el('span', 'arrow', '\u2191');
+          wind.append(arrow);
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            arrow.style.transform = `rotate(${o.wind.deg + 180}deg)`;
+          }));
+        }
+        row(dl, 'Wind', wind);
+        row(dl, 'Gusts', o.wind.gust != null ? kmh(o.wind.gust) : 'None reported');
+
+        row(dl, 'Cloud cover', (o.clouds ? o.clouds.all : 0) + '%');
+        if (o.visibility != null) {
+          const km = o.visibility / 1000;
+          row(dl, 'Visibility', (km >= 10 ? '10+' : +km.toFixed(1)) + '\u2009km');
+        }
+        row(dl, 'Pressure (sea level)', (o.main.sea_level ?? o.main.pressure) + '\u2009hPa');
+        if (o.main.grnd_level != null) row(dl, 'Pressure (ground)', o.main.grnd_level + '\u2009hPa');
+        if (o.rain && o.rain['1h'] != null) row(dl, 'Rain, last hour', o.rain['1h'] + '\u2009mm');
+        if (o.snow && o.snow['1h'] != null) row(dl, 'Snow, last hour', o.snow['1h'] + '\u2009mm');
+
+        row(dl, 'Sunrise', clock(o.sys.sunrise));
+        row(dl, 'Sunset', clock(o.sys.sunset));
+        const secs = o.sys.sunset - o.sys.sunrise;
+        row(dl, 'Daylight', `${Math.floor(secs / 3600)}\u2009h ${Math.round((secs % 3600) / 60)}\u2009min`);
+        const off = o.timezone / 3600;
+        row(dl, 'Timezone', 'UTC' + (off < 0 ? '\u2212' : '+') + Math.abs(off));
+        box.append(dl);
+      }
+
+      function renderForecast(box, f, curTemp) {
+        const days = dailyFrom(f.list, curTemp);
+        if (!days.length) return;
+        const wMin = Math.min(...days.map(([, d]) => d.lo)), wMax = Math.max(...days.map(([, d]) => d.hi));
+        const span = Math.max(wMax - wMin, 1);
+
+        const table = el('table', 'forecast');
+        const head = el('tr');
+        [['Day', 'day'], ['', 'ico'], ['Low', 'num'], ['', 'rangecell'], ['High', 'num'], ['Rain', 'pop']].forEach(([t, c]) => {
+          head.append(el('th', c, t));
+        });
+        const thead = el('thead'); thead.append(head); table.append(thead);
+
+        const tbody = el('tbody');
+        days.forEach(([key, d], i) => {
+          const [y, m, dd] = key.split('-').map(Number);
+          const label = i === 0 ? 'Today' : new Date(y, m - 1, dd).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+          const tr = el('tr');
+          const icoTd = el('td', 'ico', owmEmoji(d.id, false));
+          icoTd.title = owmWord(d.id);
+          icoTd.setAttribute('role', 'img');
+          icoTd.setAttribute('aria-label', owmWord(d.id));
+          const rangeTd = el('td', 'rangecell');
+          const track = el('div', 'track');
+          const fill = el('div', 'fill');
+          fill.style.left = ((d.lo - wMin) / span * 100) + '%';
+          fill.style.width = Math.max((d.hi - d.lo) / span * 100, 3) + '%';
+          fill.style.transitionDelay = (i * 90) + 'ms';
+          track.append(fill); rangeTd.append(track);
+          tr.append(
+            el('td', 'day', label),
+            icoTd,
+            el('td', 'num lo', deg(d.lo)),
+            rangeTd,
+            el('td', 'num', deg(d.hi)),
+            el('td', 'pop', Math.round(d.pop * 100) + '%')
+          );
+          tbody.append(tr);
+        });
+        table.append(tbody);
+        box.append(table);
+        box.append(el('p', 'note', 'Highs, lows and rain chance are built from the 3-hour forecast, so they can differ slightly from official daily values.'));
+        requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('loaded')));
+      }
+
+      // The two requests are independent: if one fails, the other still shows.
+      async function loadWeather() {
+        const box = $('weather');
+        const [cur, fc] = await Promise.allSettled([owm('weather'), owm('forecast')]);
+        box.textContent = '';
+
+        const fail = (what, reason) => {
+          console.error(`${what} failed:`, reason);
+          const hint = reason && reason.message === 'HTTP 401' ? ' A new key can take a couple of hours to activate.' : '';
+          box.append(el('p', 'error', `Could not load ${what} from OpenWeatherMap (${reason && reason.message}).${hint}`));
+        };
+
+        if (cur.status === 'fulfilled') {
+          try { renderCurrent(box, cur.value); } catch (e) { fail('current conditions', e); }
+        } else fail('current conditions', cur.reason);
+
+        if (fc.status === 'fulfilled') {
+          try { renderForecast(box, fc.value, cur.status === 'fulfilled' ? cur.value.main.temp : null); }
+          catch (e) { fail('the forecast', e); }
+        } else fail('the forecast', fc.reason);
+      }
+
+      // ---------- APOD (science.nasa.gov apod-basic) ----------
+      function stripHtml(html) {
+        if (!html) return '';
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function extractEmbedUrl(d) {
+        if (d.basic_html) {
+          const match = d.basic_html.match(/https?:\/\/(?:www\.)?(?:youtube(?:-nocookie)?\.com\/embed\/|player\.vimeo\.com\/video\/)[^\s"'<>]+/i);
+          if (match) return match[0];
+        }
+        return d.url || '';
+      }
+
+      function parseApodDate(rawDate) {
+        if (!rawDate) return null;
+        const clean = String(rawDate).slice(0, 10);
+        const [y, m, dd] = clean.split('-').map(Number);
+        if (!y || !m || !dd) return null;
+        return new Date(y, m - 1, dd).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+      }
+
+      async function loadApod() {
+        const box = $('apod');
+        try {
+          const raw = await getJson(NASA_APOD_URL);
+          const d = Array.isArray(raw) ? raw[0] : raw;
+          if (!d) throw new Error('Empty APOD response');
+
+          box.textContent = '';
+
+          const titleText = stripHtml(d.title) || 'Astronomy Picture of the Day';
+          const pageUrl = d.permalink || d.url || 'https://science.nasa.gov/apod/';
+          const mediaType = (d.media_type || '').toLowerCase();
+
+          const media = el('div', 'apod-media');
+          if (mediaType === 'video' || mediaType === 'iframe') {
+            const embedUrl = extractEmbedUrl(d);
+            if (embedUrl) {
+              const f = el('iframe');
+              f.src = embedUrl;
+              f.title = titleText;
+              f.allowFullscreen = true;
+              f.loading = 'lazy';
+              media.append(f);
+            } else {
+              const p = el('p', 'status', 'Today\u2019s video entry cannot be embedded here. ');
+              const a = el('a', '', 'Open it on NASA\u2019s site');
+              a.href = pageUrl; a.target = '_blank'; a.rel = 'noopener';
+              p.append(a);
+              media.append(p);
+            }
+          } else if (mediaType === 'image' || d.hdurl || d.url) {
+            const imgUrl = d.hdurl || d.url;
+            const img = el('img');
+            img.src = imgUrl;
+            img.alt = titleText;
+            media.append(img);
+          } else {
+            // Interactive entries are web pages, not pictures, so link to them instead
+            const p = el('p', 'status', 'Today\u2019s entry is interactive and cannot be shown here. ');
+            const a = el('a', '', 'Open it on NASA\u2019s site');
+            a.href = pageUrl; a.target = '_blank'; a.rel = 'noopener';
+            p.append(a);
+            media.append(p);
+          }
+          box.append(media);
+
+          box.append(el('h3', 'apod-title', titleText));
+
+          const bits = [];
+          const when = parseApodDate(d.date);
+          if (when) bits.push(when);
+          const credit = stripHtml(d.copyright);
+          if (credit) bits.push('\u00A9 ' + credit);
+
+          const meta = el('p', 'apod-meta', bits.join(' \u00B7 '));
+          if (d.hdurl && d.hdurl !== d.url) {
+            if (bits.length) meta.append(' \u00B7 ');
+            const a = el('a', '', 'Full resolution');
+            a.href = d.hdurl; a.target = '_blank'; a.rel = 'noopener';
+            meta.append(a);
+          } else if (pageUrl) {
+            if (bits.length) meta.append(' \u00B7 ');
+            const a = el('a', '', 'NASA APOD page');
+            a.href = pageUrl; a.target = '_blank'; a.rel = 'noopener';
+            meta.append(a);
+          }
+          box.append(meta);
+
+          const explanation = stripHtml(d.explanation).replace(/^Explanation:\s*/i, '');
+          box.append(el('p', 'apod-text', explanation));
+        } catch (e) {
+          console.error('APOD request failed:', e);
+          box.textContent = '';
+          box.append(el('p', 'error', `Could not load the picture from NASA (${e.message}). Try again later.`));
+        }
+      }
+
+      loadQuote();
+      loadWeather();
+      loadApod();
+    })();
+  </script>
+</body>
+
+</html>
