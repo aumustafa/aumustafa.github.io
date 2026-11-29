@@ -90,6 +90,14 @@
       .forecast .day { width: 4.2rem; }
     }
 
+    /* ---------- Moon, progress bars, poem ---------- */
+    .moon { display: flex; align-items: center; gap: 1.1rem; margin-left: auto; text-align: right; }
+    .progress-group { margin-top: 1.75rem; }
+    .progress { margin-bottom: 1rem; }
+    .progress:last-child { margin-bottom: 0; }
+    .progress p { display: flex; justify-content: space-between; margin-bottom: 0.35rem; color: var(--muted-color); }
+    .poem-text { white-space: pre-line; margin-bottom: 0; }
+
     /* ---------- APOD ---------- */
     .apod-media { margin-bottom: 0.9rem; }
     .apod-media a { display: block; }
@@ -158,18 +166,28 @@
     </section>
 
     <section class="publications">
-      <h2>Word of the Day</h2>
-      <div id="wotd"><p class="status">Loading word&hellip;</p></div>
-    </section>
-
-    <section class="publications">
       <h2>Weather in Windsor</h2>
       <div id="weather"><p class="status">Loading forecast&hellip;</p></div>
     </section>
 
     <section class="publications">
+      <h2>Word of the Day</h2>
+      <div id="wotd"><p class="status">Loading word&hellip;</p></div>
+    </section>
+
+    <section class="publications">
+      <h2>Poem of the Day</h2>
+      <div id="poem"><p class="status">Loading poem&hellip;</p></div>
+    </section>
+
+    <section class="publications">
       <h2>Astronomy Picture of the Day</h2>
       <div id="apod"><p class="status">Loading picture&hellip;</p></div>
+    </section>
+
+    <section class="publications">
+      <h2>Artwork of the Day</h2>
+      <div id="art"><p class="status">Loading artwork&hellip;</p></div>
     </section>
 
     <section class="publications">
@@ -219,6 +237,13 @@
       const title = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: TZ });
       $('today').textContent = title;
       document.title = title;
+
+      // Toronto wall-clock parts and a day counter (same poem and artwork all day for everyone)
+      const T = Object.fromEntries(
+        new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+          .formatToParts(now).filter(p => p.type !== 'literal').map(p => [p.type, +p.value])
+      );
+      const dayNum = Math.floor(Date.UTC(T.year, T.month - 1, T.day) / 864e5);
 
       // ---------- Quote ----------
       // ZenQuotes does not send CORS headers, so a direct browser request is
@@ -400,6 +425,59 @@
         return 'Cloudy';
       }
 
+      // ---------- Moon phase (computed locally, no API) ----------
+      const SYNODIC = 29.530588853;
+      const MOON_NAMES = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+      const MOON_EMOJI = ['\uD83C\uDF11', '\uD83C\uDF12', '\uD83C\uDF13', '\uD83C\uDF14', '\uD83C\uDF15', '\uD83C\uDF16', '\uD83C\uDF17', '\uD83C\uDF18'];
+
+      function moonEl() {
+        // Age in days since a reference new moon (6 Jan 2000, 18:14 UTC)
+        const age = (((now - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % SYNODIC + SYNODIC) % SYNODIC;
+        const i = Math.floor(age / SYNODIC * 8 + 0.5) % 8;
+        const lit = (1 - Math.cos(2 * Math.PI * age / SYNODIC)) / 2;
+        const half = SYNODIC / 2;
+        const days = Math.round(age < half ? half - age : SYNODIC - age + half);
+
+        const box = el('div', 'moon');
+        const meta = el('div', 'now-meta');
+        meta.append(
+          el('p', '', MOON_NAMES[i]),
+          el('p', '', `${Math.round(lit * 100)}% illuminated`),
+          el('p', '', days === 0 ? 'Full moon today' : `Full moon in ${days} day${days === 1 ? '' : 's'}`)
+        );
+        const icon = el('div', 'now-icon', MOON_EMOJI[i]);
+        icon.setAttribute('role', 'img');
+        icon.setAttribute('aria-label', MOON_NAMES[i]);
+        box.append(meta, icon);
+        return box;
+      }
+
+      // ---------- Progress bars: waking day (6 am to 10 pm) and year ----------
+      function renderProgress(box) {
+        const wall = Date.UTC(T.year, T.month - 1, T.day, T.hour, T.minute);
+        const y0 = Date.UTC(T.year, 0, 1), y1 = Date.UTC(T.year + 1, 0, 1);
+        const dayPct = Math.min(Math.max((T.hour + T.minute / 60 - 6) / 16, 0), 1);
+        const yearPct = (wall - y0) / (y1 - y0);
+        const doy = Math.floor((wall - y0) / 864e5) + 1, dim = Math.round((y1 - y0) / 864e5);
+
+        const group = el('div', 'progress-group');
+        const bar = (label, pct) => {
+          const wrap = el('div', 'progress');
+          const p = el('p');
+          p.append(el('span', '', label), el('span', '', Math.round(pct * 100) + '%'));
+          const track = el('div', 'track'), fill = el('div', 'fill');
+          fill.style.left = '0';
+          fill.style.width = (pct * 100) + '%';
+          fill.style.background = 'var(--accent-color)';
+          track.append(fill); wrap.append(p, track);
+          group.append(wrap);
+        };
+        bar('Day, 6 am to 10 pm', dayPct);
+        bar(`Year, day ${doy} of ${dim}`, yearPct);
+        box.append(group);
+        requestAnimationFrame(() => requestAnimationFrame(() => group.classList.add('loaded')));
+      }
+
       function renderCurrent(box, o) {
         const w = o.weather[0];
         const desc = w.description.charAt(0).toUpperCase() + w.description.slice(1);
@@ -418,6 +496,7 @@
           el('p', '', `Observed ${clock(o.dt)}`)
         );
         nowRow.append(meta);
+        nowRow.append(moonEl());
         box.append(nowRow);
         countUp(temp, o.main.temp, 900);
 
@@ -533,6 +612,33 @@
           try { renderForecast(box, fc.value, cur.status === 'fulfilled' ? cur.value.main.temp : null); }
           catch (e) { fail('the forecast', e); }
         } else fail('the forecast', fc.reason);
+
+        renderProgress(box);
+      }
+
+      // ---------- Poem of the Day (poetrydb.org, public domain) ----------
+      // Picks an author by day, then a poem of at most 40 lines by day, so it changes daily
+      async function loadPoem() {
+        const box = $('poem');
+        try {
+          const { authors } = await getJson('https://poetrydb.org/author');
+          const author = authors[dayNum % authors.length];
+          const all = await getJson('https://poetrydb.org/author/' + encodeURIComponent(author));
+          if (!Array.isArray(all) || !all.length) throw new Error('No poems found');
+          const short = all.filter(p => p.lines.length <= 40);
+          const pool = short.length ? short : all;
+          const p = pool[Math.floor(dayNum / authors.length) % pool.length];
+
+          box.textContent = '';
+          box.append(el('h3', 'apod-title', p.title));
+          const meta = el('p', 'apod-meta', p.author + ' \u00B7 ');
+          meta.append(linkEl('PoetryDB', 'https://poetrydb.org'));
+          box.append(meta, el('p', 'poem-text', p.lines.join('\n')));
+        } catch (e) {
+          console.error('Poem request failed:', e);
+          box.textContent = '';
+          box.append(el('p', 'error', `Could not load the poem (${e.message}).`));
+        }
       }
 
       // ---------- APOD (science.nasa.gov apod-basic) ----------
@@ -667,6 +773,40 @@
           console.error('APOD request failed:', e);
           box.textContent = '';
           box.append(el('p', 'error', `Could not load the picture from NASA (${e.message}). Try again later.`));
+        }
+      }
+
+      // ---------- Artwork of the Day (Art Institute of Chicago, public domain) ----------
+      // The day picks a page of public-domain works; the first one with an image is shown.
+      async function loadArt() {
+        const box = $('art');
+        try {
+          const page = (dayNum % 500) + 1;
+          const fields = 'id,title,artist_display,date_display,medium_display,credit_line,image_id,is_public_domain';
+          const d = await getJson(`https://api.artic.edu/api/v1/artworks/search?query[term][is_public_domain]=true&fields=${fields}&limit=20&page=${page}`);
+          const o = (d.data || []).find(x => x.image_id && x.is_public_domain);
+          if (!o) throw new Error('No public-domain artwork found');
+
+          const url = 'https://www.artic.edu/artworks/' + o.id;
+          box.textContent = '';
+          const media = el('div', 'apod-media');
+          const a = newTab(Object.assign(el('a'), { href: url }));
+          const img = el('img');
+          img.src = `https://www.artic.edu/iiif/2/${o.image_id}/full/843,/0/default.jpg`;
+          img.alt = o.title; img.loading = 'lazy';
+          a.append(img); media.append(a);
+          box.append(media, el('h3', 'apod-title', o.title));
+
+          const artist = (o.artist_display || '').replace(/\s*\n\s*/g, ', ');
+          const meta = el('p', 'apod-meta', [artist, o.date_display].filter(Boolean).join(' \u00B7 ') + ' \u00B7 ');
+          meta.append(linkEl('Art Institute of Chicago', url));
+          box.append(meta);
+          const detail = [o.medium_display, o.credit_line].filter(Boolean).join('. ');
+          if (detail) box.append(el('p', 'apod-text', detail));
+        } catch (e) {
+          console.error('Artwork request failed:', e);
+          box.textContent = '';
+          box.append(el('p', 'error', `Could not load the artwork (${e.message}).`));
         }
       }
 
@@ -814,7 +954,9 @@
       loadQuote();
       loadWotd();
       loadWeather();
+      loadPoem();
       loadApod();
+      loadArt();
       loadWiki();
     })();
   </script>
