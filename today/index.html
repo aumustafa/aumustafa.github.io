@@ -776,32 +776,32 @@
         }
       }
 
-      // ---------- Artwork of the Day (Art Institute of Chicago, public domain) ----------
-      // The day picks a page of public-domain works; the first one with an image is shown.
+      // ---------- Artwork of the Day (Cleveland Museum of Art, CC0 open access) ----------
+      // The day picks one position in the list of CC0 paintings that have images.
       async function loadArt() {
         const box = $('art');
         try {
-          const page = (dayNum % 500) + 1;
-          const fields = 'id,title,artist_display,date_display,medium_display,credit_line,image_id,is_public_domain';
-          const d = await getJson(`https://api.artic.edu/api/v1/artworks/search?query[term][is_public_domain]=true&fields=${fields}&limit=20&page=${page}`);
-          const o = (d.data || []).find(x => x.image_id && x.is_public_domain);
-          if (!o) throw new Error('No public-domain artwork found');
+          const base = 'https://openaccess-api.clevelandart.org/api/artworks/?cc0=1&has_image=1&type=Painting&limit=1&skip=';
+          let d = await getJson(base + (dayNum % 1000));
+          if (!d.data || !d.data.length) d = await getJson(base + '0'); // fallback if the list is shorter than expected
+          const o = d.data && d.data[0];
+          const src = o && o.images && o.images.web && safeUrl(o.images.web.url);
+          if (!o || !src) throw new Error('No artwork with an image found');
 
-          const url = 'https://www.artic.edu/artworks/' + o.id;
+          const url = safeUrl(o.url) || 'https://www.clevelandart.org/art/collection';
           box.textContent = '';
           const media = el('div', 'apod-media');
           const a = newTab(Object.assign(el('a'), { href: url }));
           const img = el('img');
-          img.src = `https://www.artic.edu/iiif/2/${o.image_id}/full/843,/0/default.jpg`;
-          img.alt = o.title; img.loading = 'lazy';
+          img.src = src; img.alt = o.title; img.loading = 'lazy';
           a.append(img); media.append(a);
           box.append(media, el('h3', 'apod-title', o.title));
 
-          const artist = (o.artist_display || '').replace(/\s*\n\s*/g, ', ');
-          const meta = el('p', 'apod-meta', [artist, o.date_display].filter(Boolean).join(' \u00B7 ') + ' \u00B7 ');
-          meta.append(linkEl('Art Institute of Chicago', url));
+          const artist = o.creators && o.creators[0] ? o.creators[0].description : '';
+          const meta = el('p', 'apod-meta', [artist, o.creation_date].filter(Boolean).join(' \u00B7 ') + ' \u00B7 ');
+          meta.append(linkEl('Cleveland Museum of Art', url));
           box.append(meta);
-          const detail = [o.medium_display, o.credit_line].filter(Boolean).join('. ');
+          const detail = [o.technique, o.creditline].filter(Boolean).join('. ');
           if (detail) box.append(el('p', 'apod-text', detail));
         } catch (e) {
           console.error('Artwork request failed:', e);
