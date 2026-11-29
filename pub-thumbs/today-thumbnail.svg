@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200">
+  <rect width="400" height="200" fill="#ffffff"/>
+
+  <!-- Dark sides -->
+  <g fill="#00223f">
+    <circle cx="50" cy="50" r="38"/>
+    <circle cx="150" cy="50" r="38"/>
+    <circle cx="250" cy="50" r="38"/>
+    <circle cx="350" cy="50" r="38"/>
+    <circle cx="50" cy="150" r="38"/>
+    <circle cx="150" cy="150" r="38"/>
+    <circle cx="250" cy="150" r="38"/>
+    <circle cx="350" cy="150" r="38"/>
+  </g>
+
+  <!-- Lit sides -->
+  <g fill="#fff2b1">
+    <!-- Row 1: full, waning gibbous, last quarter, waning crescent -->
+    <circle cx="50" cy="50" r="38" stroke="#00223f" stroke-width="1.5"/>
+    <path d="M150,12 A38 38 0 0 0 150,88 A21 38 0 0 0 150,12 Z"/>
+    <path d="M250,12 A38 38 0 0 0 250,88 Z"/>
+    <path d="M350,12 A38 38 0 0 0 350,88 A21 38 0 0 1 350,12 Z"/>
+
+    <!-- Row 2: waxing gibbous, first quarter, waxing crescent, new (nothing lit) -->
+    <path d="M50,112 A38 38 0 0 1 50,188 A21 38 0 0 1 50,112 Z"/>
+    <path d="M150,112 A38 38 0 0 1 150,188 Z"/>
+    <path d="M250,112 A38 38 0 0 1 250,188 A21 38 0 0 0 250,112 Z"/>
+  </g>
+</svg>
