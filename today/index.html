@@ -231,7 +231,7 @@
       const now = new Date();
       const title = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: TZ });
       $('today').textContent = title;
-      document.title = title;
+      // document.title = title; // Changes the title to Monday, November 30
 
       // Toronto wall-clock parts and a day counter (same poem and artwork all day for everyone)
       const T = Object.fromEntries(
