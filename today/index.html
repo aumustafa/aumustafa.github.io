@@ -238,6 +238,7 @@
         new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
           .formatToParts(now).filter(p => p.type !== 'literal').map(p => [p.type, +p.value])
       );
+      const QUOTES_URL = 'quotes.json';
       const dayNum = Math.floor(Date.UTC(T.year, T.month - 1, T.day) / 864e5);
       // Wikiquote publishes each month's quotes of the day on one page
       const MONTH = now.toLocaleDateString('en-US', { month: 'long', timeZone: TZ });
@@ -245,14 +246,15 @@
       const QOTD_API = 'https://en.wikiquote.org/w/api.php?action=parse&format=json&formatversion=2&prop=text&origin=*&page=' +
         encodeURIComponent(`Wikiquote:Quote of the day/${MONTH} ${T.year}`.replace(/ /g, '_'));
 
-      // ---------- Quote (Wikiquote quote of the day) ----------
-      // The MediaWiki API allows browser requests via origin=*. The monthly page
-      // lists each day as: a "November 29" label, the quote, then "~ Author ~".
-      // If anything fails, a small built-in list keeps the slot filled.
+      // ---------- Quote (daily pick from quotes.json) ----------
+      // Everyone gets the same quote on the same Toronto date. The list is put in a
+      // seeded random order, one fresh shuffle per full pass through the list, so the
+      // choice looks random but nothing repeats until every quote has been shown.
+      // If the file can't be loaded, a small built-in list keeps the slot filled.
       const FALLBACK = [
-        { q: 'The profound study of nature is the most fertile source of mathematical discovery.', a: 'Joseph Fourier' },
-        { q: 'Nothing in life is to be feared, it is only to be understood.', a: 'Marie Curie' },
-        { q: 'The important thing is not to stop questioning.', a: 'Albert Einstein' }
+        { text: 'The profound study of nature is the most fertile source of mathematical discovery.', author: 'Joseph Fourier' },
+        { text: 'Nothing in life is to be feared, it is only to be understood.', author: 'Marie Curie' },
+        { text: 'The important thing is not to stop questioning.', author: 'Albert Einstein' }
       ];
 
       async function getJson(url) {
@@ -261,47 +263,45 @@
         return r.json();
       }
 
-      function parseQotd(html, label) {
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        doc.querySelectorAll('style, script, img, figure, .mw-editsection').forEach(n => n.remove());
-        doc.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
-        doc.querySelectorAll('p,div,tr,td,th,li,dt,dd,blockquote,h1,h2,h3,h4,h5,h6').forEach(n => n.append('\n'));
-        const lines = doc.body.textContent.split('\n')
-          .map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      // Small seeded PRNG (mulberry32): same seed, same sequence, in every browser
+      function mulberry32(seed) {
+        let a = seed | 0;
+        return () => {
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
 
-        const start = lines.findIndex(l => l.replace(/\[edit\]/g, '').trim() === label);
-        if (start < 0) throw new Error('today\u2019s entry was not found');
-
-        const block = [];
-        for (let i = start + 1; i < lines.length; i++) {
-          const l = lines[i];
-          if (/^view\b.*discussion/i.test(l) || /^[A-Z][a-z]+ \d{1,2}$/.test(l)) break;
-          if (/^File:/i.test(l)) continue;
-          block.push(l);
+      function pickDaily(list, day) {
+        const n = list.length;
+        const cycle = Math.floor(day / n), pos = day % n;
+        const rand = mulberry32(Math.imul(cycle + 1, 0x9E3779B1));
+        const order = Array.from({ length: n }, (_, i) => i);
+        for (let i = n - 1; i > 0; i--) { // Fisher-Yates
+          const j = Math.floor(rand() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
         }
-        const ai = block.findIndex(l => l.startsWith('~'));
-        const quote = (ai < 0 ? block : block.slice(0, ai)).join('\n').trim();
-        const author = ai < 0 ? '' : block[ai].replace(/^~\s*|\s*~$/g, '').trim();
-        if (!quote) throw new Error('could not read the quote');
-        return { q: quote, a: author };
+        return list[order[pos]];
       }
 
       async function loadQuote() {
         const q = $('quoteText'), by = $('quoteBy');
         let res = null;
         try {
-          const d = await getJson(QOTD_API);
-          if (d.error) throw new Error(d.error.info || 'API error');
-          res = parseQotd(d.parse.text, QOTD_LABEL);
+          const list = (await getJson(QUOTES_URL))
+            .filter(x => x && typeof x.text === 'string' && x.text.trim());
+          if (!list.length) throw new Error('no quotes in file');
+          res = pickDaily(list, dayNum);
         } catch (e) {
-          console.error('Wikiquote request failed:', e);
+          console.error('Quote request failed:', e);
           res = FALLBACK[dayNum % FALLBACK.length];
         }
         q.className = '';
         q.style.whiteSpace = 'pre-line'; // keeps line breaks in verse
-        q.textContent = '\u201C' + res.q + '\u201D';
-        by.textContent = '';
-        if (res.a) by.append('\u2014 ' + res.a);
+        q.textContent = '"' + res.text.trim() + '"';
+        by.textContent = res.author ? '\u2014 ' + String(res.author).trim() : '';
       }
 
       // ---------- Word of the Day (wordoftheday.freeapi.me) ----------
