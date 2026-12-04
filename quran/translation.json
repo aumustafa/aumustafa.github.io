@@ -1,0 +1,36 @@
+{
+  "surahs": {
+    "1": {
+      "name": "Opening",
+      "complete": true,
+      "verses": {
+        "1": "In the Name of Allah Most Merciful and Compassionate:",
+        "2": "All praise is Allah's, Lord of all Worlds of Beings,",
+        "3": "Most Merciful and Compassionate,",
+        "4": "Master of the Day of Reckoning:",
+        "5": "You alone we humbly adore and in You alone we seek help.",
+        "6": "Guide us the Straight Way:",
+        "7": "The way of those You have divinely blessed, who have have not then incurred wrath, or utterly lost the way."
+      }
+    },
+    "2": {
+      "name": "The Cow",
+      "complete": false,
+      "verses": {
+        "21": "O mankind: Worship your Lord who created you and all those before you, that haply you might be godfearing.",
+        "22": "Who has made the earth a bed outspread for you, and the sky a magnificent firm-canopied edifice; and send down wondrous water aplenty from the sky, and brought forth with it, from fertile crops, constant lavish provision for you; So give not rivals to Allah while you know.",
+        "255": "Allah, no god is there but He, the Living, the Everlasting Source of All Being, slumber nor sleep overtake Him, His is all that is in the heavens and all on earth. Who should ever intercede with Him save by His leave? He know all that takes place before their eyes and what lies yet unknown beyond them, and they encompass nothing of His knowledge, but what He wills. His very footstool compasses the heavens and earth, and preserving them burdens Him not, and He is the All-high, the Incomparably Supreme."
+      }
+    },
+    "112": {
+      "name": "Sincerity",
+      "complete": true,
+      "verses": {
+        "1": "Say: He is Allah: the Wholly One Divine Reality Alone.",
+        "2": "Allah is the Sole Indomitable Recourse for all needs.",
+        "3": "He never gave birth, nor was given birth;",
+        "4": "And no one even compares with Him."
+      }
+    }
+  }
+}

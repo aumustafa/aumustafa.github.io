@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Selected Qur’an Chapters</title>
+
+  <!-- =====================================================================
+       SETTINGS — everything you are likely to want to change is right here
+       ===================================================================== -->
+  <script>
+    // Which layout the page opens in: 'large' or 'normal'
+    const DEFAULT_MODE = 'large';
+
+    // true  = a reader's own Large/Normal choice is remembered in their browser
+    //         (and wins over DEFAULT_MODE on their later visits)
+    // false = every visit opens in DEFAULT_MODE
+    const REMEMBER_MODE = true;
+
+    // Page background (any CSS colour). Use '#ffffff' for plain white.
+    const PAGE_BACKGROUND = '#ffffff';
+
+    // Words and phrases written in gold ink wherever they appear in the verses.
+    // Matching is case-sensitive ("Living" and "living" are different entries),
+    // and a trailing 's is included (Allah's).
+    // Add or remove entries freely.
+    const GOLD_WORDS = [
+      'Allah',
+      'Most Merciful',
+      'Compassionate',
+      'He',
+      'Wholly One Divine Reality Alone',
+      'Sole Indomitable Recourse for all needs',
+      'Him',
+      'His',
+      'Incomparably Supreme',
+      'All-high',
+      'Living',
+      'Everlasting Source of All Being',
+      'Lord of all Worlds of Beings',
+      'You'
+    ];
+
+    // Placed on its own line before verse 1 of every chapter except the ones listed below
+    // (chapter 1 already contains it as its first verse; chapter 9 begins without it).
+    const BISMILLAH = 'In the Name of Allah Most Merciful and Compassionate:';
+    const NO_BISMILLAH = [1, 9];
+  </script>
+
+  <!-- Applies the background and mode before the page paints, so nothing flashes -->
+  <script>
+    const MODE_KEY = 'quran-reader-mode';
+    (() => {
+      const root = document.documentElement;
+      root.style.setProperty('--page-bg', PAGE_BACKGROUND);
+      let mode = DEFAULT_MODE === 'normal' ? 'normal' : 'large';
+      if (REMEMBER_MODE) {
+        try {
+          const saved = localStorage.getItem(MODE_KEY);
+          if (saved === 'large' || saved === 'normal') mode = saved;
+        } catch (e) { /* storage blocked: fall back to the default */ }
+      }
+      root.dataset.mode = mode;
+    })();
+  </script>
+
+  <link rel="icon" href="../favicon.png" type="image/png" sizes="512x512" />
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="stylesheet" href="../styles.css" />
+
+  <style>
+    /* Page-specific additions; shared colours and fonts come from ../styles.css.
+       The default rules below are the Normal layout (the same column as the other pages);
+       rules scoped to html[data-mode="large"] turn it into the Large layout. */
+
+    :root {
+      --page-bg: #faf7f0;            /* overwritten by PAGE_BACKGROUND above */
+
+      /* Large mode type */
+      --verse-weight: 300;
+      --verse-size: clamp(1.55rem, 0.85rem + 2.2vw, 2.9rem);
+
+      /* Gold ink. Normal mode uses a slightly deeper gold so it stays legible at body size. */
+      --gold: #9a7209;
+      --gold-glint: #d4a82f;
+    }
+
+    html[data-mode="large"] {
+      --gold: #b08410;
+      --gold-glint: #e0b83f;
+    }
+
+    html, body { background: var(--page-bg); }
+
+    /* ---------- Hidden-but-readable helpers ---------- */
+    .sr-only,
+    html[data-mode="large"] .page-title,
+    html[data-mode="large"] .control label {
+      position: absolute;
+      width: 1px; height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    /* ---------- Page frame ---------- */
+    /* Normal: the .container column from styles.css. Large: wide, with generous side padding. */
+    html[data-mode="large"] .reader-page {
+      max-width: 78rem;
+      padding: 1.75rem clamp(1.25rem, 5vw, 4rem) 3rem;
+    }
+
+    /* ---------- Top row: home link, layout switch, (Large only) chapter picker ---------- */
+    .toprow {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.25rem 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    html[data-mode="large"] .toprow {
+      margin-bottom: clamp(2.5rem, 7vw, 5.5rem);
+    }
+
+    html[data-mode="large"] .home .long { display: none; }
+
+    .toprow-right {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 0.25rem 1.5rem;
+    }
+
+    #topSlot:empty { display: none; }
+
+    .modes {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      color: var(--muted-color);
+    }
+
+    .modes button {
+      font: inherit;
+      color: var(--accent-color);
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-thickness: 0.5px;
+      text-underline-offset: 1px;
+      transition: color 0.15s ease;
+    }
+    .modes button:hover { color: var(--accent-deep); }
+    .modes button[aria-pressed="true"] {
+      color: var(--text-color);
+      text-decoration: none;
+      cursor: default;
+    }
+
+    /* ---------- Chapter picker ---------- */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem 2rem;
+      justify-content: center;
+      align-items: flex-end;
+      margin-bottom: 1.75rem;
+    }
+
+    html[data-mode="large"] .controls { display: none; }
+
+    .control { text-align: center; }
+
+    .control label {
+      display: block;
+      margin-bottom: 0.3rem;
+    }
+
+    .control select {
+      font-family: var(--body-font);
+      font-size: inherit;
+      color: var(--text-color);
+      background: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 2px;
+      padding: 0.25rem 0.5rem;
+      min-width: 12rem;
+      max-width: 100%;
+    }
+
+    html[data-mode="large"] .control { text-align: left; }
+
+    html[data-mode="large"] .control select {
+      font-style: italic;
+      color: var(--accent-deep);
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-color);
+      border-radius: 0;
+      padding: 0.1rem 0.25rem;
+      min-width: 0;
+      cursor: pointer;
+    }
+    html[data-mode="large"] .control select:hover { border-bottom-color: var(--accent-color); }
+    .control select:disabled { opacity: 0.5; cursor: default; }
+
+    /* ---------- Chapter title (Normal only; in Large the picker names the chapter) ---------- */
+    .chapter-title {
+      font-size: 1.3rem;
+      font-weight: 400;
+      font-style: italic;
+      letter-spacing: -0.01em;
+      color: var(--accent-deep);
+      margin-bottom: 1.25rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--text-color);
+    }
+
+    html[data-mode="large"] .chapter-title { display: none; }
+
+    /* ---------- Verses ---------- */
+    .verses.enter { animation: enter 0.35s ease-out; }
+    @keyframes enter { from { opacity: 0; } to { opacity: 1; } }
+
+    .verse { margin-bottom: 0.9rem; }
+
+    .vnum {
+      font-size: 0.8rem;
+      font-weight: 400;
+      font-style: italic;
+      color: var(--text-color);
+      font-variant-numeric: tabular-nums;
+      margin-right: 0.45rem;
+    }
+
+    html[data-mode="large"] .verse {
+      display: grid;
+      grid-template-columns: clamp(2.75rem, 5vw, 4.5rem) minmax(0, 1fr);
+      align-items: baseline;
+      margin-bottom: 0.9em;
+    }
+
+    html[data-mode="large"] .vnum {
+      font-size: 0.95rem;
+      margin-right: 0;
+    }
+
+    html[data-mode="large"] .vtext {
+      font-size: var(--verse-size);
+      font-weight: var(--verse-weight);
+      line-height: 1.28;
+      letter-spacing: -0.012em;
+      text-wrap: pretty;
+      hanging-punctuation: first;
+      font-kerning: normal;
+      color: var(--text-color);
+    }
+
+    /* ---------- Gold ink ---------- */
+    /* Flat gold, with a faint glint that drifts across each word now and then
+       (a few seconds of movement, then a long rest) */
+    .gold { color: var(--gold); }
+
+    @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+      .gold {
+        color: transparent;
+        background-image: linear-gradient(100deg,
+          var(--gold) 0%, var(--gold) 38%,
+          var(--gold-glint) 50%,
+          var(--gold) 62%, var(--gold) 100%);
+        background-size: 250% 100%;
+        background-position: 0% 0;
+        -webkit-background-clip: text;
+        background-clip: text;
+        animation: sheen 11s ease-in-out infinite;
+      }
+    }
+
+    @keyframes sheen {
+      0%   { background-position: 0% 0; }
+      35%  { background-position: 100% 0; }
+      100% { background-position: 100% 0; }
+    }
+
+    /* ---------- Ornament marking skipped verses: hairline, diamond, hairline ---------- */
+    .gap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
+      margin: 0.15rem 0 1.05rem;
+    }
+
+    .gap::before,
+    .gap::after {
+      content: '';
+      width: clamp(2rem, 10vw, 3.5rem);
+      height: 1px;
+      background: var(--border-color);
+    }
+
+    .gap span {
+      width: 6px;
+      height: 6px;
+      background: var(--muted-color);
+      transform: rotate(45deg);
+    }
+
+    html[data-mode="large"] .gap {
+      gap: 1.1rem;
+      margin: 1rem 0 1.75rem;
+      padding-left: clamp(2.75rem, 5vw, 4.5rem); /* centred on the text column, not the page */
+    }
+
+    html[data-mode="large"] .gap::before,
+    html[data-mode="large"] .gap::after {
+      width: clamp(3rem, 8vw, 6rem);
+    }
+
+    html[data-mode="large"] .gap span {
+      width: 8px;
+      height: 8px;
+    }
+
+    /* ---------- Caption, status, footer ---------- */
+    .caption {
+      text-align: center;
+      color: var(--muted-color);
+      margin-top: 1.25rem;
+      margin-bottom: 0;
+    }
+
+    html[data-mode="large"] .caption {
+      text-align: left;
+      font-size: 0.9rem;
+      margin: 2.5rem 0 0 clamp(2.75rem, 5vw, 4.5rem);
+    }
+
+    .status { color: var(--muted-color); }
+    .error { color: #a02020; }
+
+    html[data-mode="large"] .disclaimer { margin-top: 5rem; }
+
+    /* ---------- Phones ---------- */
+    @media (max-width: 700px) {
+      /* Normal: same as the original page */
+      html[data-mode="normal"] .control select { width: 100%; }
+      html[data-mode="normal"] .control { width: min(100%, 20rem); }
+
+      /* Large: the number sits inline so the text keeps the full width */
+      html[data-mode="large"] .verse { display: block; margin-bottom: 1em; }
+      html[data-mode="large"] .vnum { margin-right: 0.5rem; vertical-align: baseline; }
+      html[data-mode="large"] .vtext { display: inline; }
+      html[data-mode="large"] .gap { padding-left: 0; }
+      html[data-mode="large"] .caption { margin-left: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .verses.enter { animation: none; }
+      .gold { animation: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container reader-page">
+
+    <div class="toprow">
+      <a class="home" href="../">&larr; <span class="long">Back to </span>Home</a>
+      <div class="toprow-right">
+        <div class="modes" role="group" aria-label="Layout">
+          <button type="button" data-mode="large" aria-pressed="false">Large</button>
+          <span aria-hidden="true">&middot;</span>
+          <button type="button" data-mode="normal" aria-pressed="false">Normal</button>
+        </div>
+        <span id="topSlot"></span>
+      </div>
+    </div>
+
+    <header>
+      <h1 class="page-title">Selected Qur’an Chapters</h1>
+    </header>
+
+    <section class="controls" id="controlsSlot">
+      <div class="control" id="chapterControl">
+        <label for="selSurah">Chapter</label>
+        <select id="selSurah" disabled></select>
+      </div>
+    </section>
+
+    <article class="verses" id="reader" aria-live="polite">
+      <p class="status">Loading chapters&hellip;</p>
+    </article>
+
+    <p class="disclaimer">
+      These translations are from Nuh Keller’s <i>The Quran Beheld</i>, transcribed in accordance with fair use.
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      const DATA_URL = 'translation.json';
+
+      const $ = id => document.getElementById(id);
+      const el = (tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      };
+
+      const sel = $('selSurah');
+      const reader = $('reader');
+      const control = $('chapterControl');
+      const topSlot = $('topSlot');
+      const controlsSlot = $('controlsSlot');
+      const modeButtons = document.querySelectorAll('.modes button');
+      let surahs = {};
+
+      const byNumber = (a, b) => +a - +b;
+
+      // ---------- Large / Normal ----------
+      // Large puts the chapter picker in the top row; Normal puts it under the title.
+      function setMode(mode, remember) {
+        document.documentElement.dataset.mode = mode;
+        (mode === 'large' ? topSlot : controlsSlot).append(control);
+        modeButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+        if (remember && REMEMBER_MODE) {
+          try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* storage blocked */ }
+        }
+      }
+      modeButtons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode, true)));
+      setMode(document.documentElement.dataset.mode, false);
+
+      // [1, 2, 3, 255] -> "1\u20133, 255"
+      function ranges(nums) {
+        const out = [];
+        let start = nums[0], prev = nums[0];
+        for (let i = 1; i <= nums.length; i++) {
+          const n = nums[i];
+          if (n === prev + 1) { prev = n; continue; }
+          out.push(start === prev ? String(start) : start + '\u2013' + prev);
+          start = prev = n;
+        }
+        return out.join(', ');
+      }
+
+      // Longest entries first so "Most Merciful" wins over any shorter overlap
+      const escapeRe = w => w.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+      const GOLD_RE = GOLD_WORDS.some(w => w.trim())
+        ? new RegExp('\\b(?:' + GOLD_WORDS.filter(w => w.trim())
+            .sort((a, b) => b.length - a.length).map(escapeRe).join('|') + ")(?:['\u2019]s)?\\b", 'g')
+        : null;
+
+      let goldCount = 0;
+
+      // Appends text to `parent`, wrapping each gold word in a span.
+      // Each word starts at a different point in the glint cycle so they never shine together.
+      function richInto(parent, text) {
+        if (!GOLD_RE) { parent.append(text); return; }
+        let last = 0;
+        for (const m of text.matchAll(GOLD_RE)) {
+          if (m.index > last) parent.append(text.slice(last, m.index));
+          const g = el('span', 'gold', m[0]);
+          g.style.animationDelay = (-((goldCount++ * 2.3) % 11)).toFixed(1) + 's';
+          parent.append(g);
+          last = m.index + m[0].length;
+        }
+        if (last < text.length) parent.append(text.slice(last));
+      }
+
+      function show(num) {
+        const s = surahs[num];
+        if (!s) return;
+
+        goldCount = 0;
+        reader.textContent = '';
+        reader.append(el('h2', 'chapter-title', num + '. ' + (s.name || 'Chapter ' + num)));
+
+        const keys = Object.keys(s.verses || {}).sort(byNumber);
+        let prev = null;
+        for (const k of keys) {
+          // Ornament wherever verses are skipped
+          if (prev !== null && +k !== +prev + 1) {
+            const g = el('div', 'gap');
+            g.setAttribute('role', 'separator');
+            g.setAttribute('aria-label', 'Verses omitted');
+            g.append(document.createElement('span'));
+            reader.append(g);
+          }
+          const v = el('div', 'verse');
+          const t = el('span', 'vtext');
+          // Opening line goes on its own line before verse 1 (not for chapters in NO_BISMILLAH)
+          if (+k === 1 && !NO_BISMILLAH.includes(+num)) {
+            richInto(t, BISMILLAH);
+            t.append(document.createElement('br'));
+          }
+          richInto(t, s.verses[k]);
+          v.append(el('span', 'vnum', k), t);
+          reader.append(v);
+          prev = k;
+        }
+
+        const nums = keys.map(Number);
+        reader.append(el('p', 'caption', s.complete
+          ? `${nums.length} verse${nums.length === 1 ? '' : 's'}`
+          : `Selected verse${nums.length === 1 ? '' : 's'}: ${ranges(nums)}`));
+
+        // Soft fade-in when the chapter changes
+        reader.classList.remove('enter');
+        void reader.offsetWidth;
+        reader.classList.add('enter');
+
+        sel.value = num;
+        window.scrollTo(0, 0);
+        if (location.hash !== '#' + num) history.replaceState(null, '', '#' + num);
+      }
+
+      async function init() {
+        try {
+          const r = await fetch(DATA_URL);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          surahs = (await r.json()).surahs || {};
+          const nums = Object.keys(surahs).sort(byNumber);
+          if (!nums.length) throw new Error('no chapters in file');
+
+          for (const n of nums) sel.add(new Option(`${n}. ${surahs[n].name || 'Chapter ' + n}`, n));
+          sel.disabled = false;
+
+          const fromHash = location.hash.slice(1);
+          show(surahs[fromHash] ? fromHash : nums[0]);
+        } catch (e) {
+          console.error('Could not load ' + DATA_URL + ':', e);
+          reader.textContent = '';
+          reader.append(el('p', 'error', `Could not load the chapters (${e.message}).`));
+        }
+      }
+
+      sel.addEventListener('change', () => show(sel.value));
+      window.addEventListener('hashchange', () => {
+        const h = location.hash.slice(1);
+        if (surahs[h]) show(h);
+      });
+
+      init();
+    })();
+  </script>
+</body>
+
+</html>
