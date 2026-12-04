@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+  <meta name="robots" content="noindex, nofollow">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Selected Qur’an Chapters</title>
@@ -17,9 +18,6 @@
     //         (and wins over DEFAULT_MODE on their later visits)
     // false = every visit opens in DEFAULT_MODE
     const REMEMBER_MODE = true;
-
-    // Page background (any CSS colour). Use '#ffffff' for plain white.
-    const PAGE_BACKGROUND = 'white';
 
     // Words and phrases written in gold ink wherever they appear in the verses.
     // Matching is case-sensitive ("Living" and "living" are different entries),
@@ -55,12 +53,11 @@
     const NO_BREAK = ['Most Merciful'];
   </script>
 
-  <!-- Applies the background and mode before the page paints, so nothing flashes -->
+  <!-- Applies the layout mode before the page paints, so nothing flashes -->
   <script>
     const MODE_KEY = 'quran-reader-mode';
     (() => {
       const root = document.documentElement;
-      root.style.setProperty('--page-bg', PAGE_BACKGROUND);
       let mode = DEFAULT_MODE === 'normal' ? 'normal' : 'large';
       if (REMEMBER_MODE) {
         try {
@@ -85,7 +82,9 @@
        rules scoped to html[data-mode="large"] turn it into the Large layout. */
 
     :root {
-      --page-bg: #faf7f0;            /* overwritten by PAGE_BACKGROUND above */
+      /* Links and the chapter picker in the text colour for this page (overrides the blue from ../styles.css) */
+      --accent-color: var(--text-color);   /* links, Large/Normal toggle, dropdown hover underline */
+      --accent-deep: var(--text-color);    /* dropdown text, hover state, headings */
 
       /* Large mode type */
       --verse-weight: 300;
@@ -98,15 +97,12 @@
       --gold-glint: #2fb585;
     }
 
-    
     html[data-mode="large"] {
       --gold: #b08410;
       --gold-glint: #e0b83f;
       --gold: #0e7c57;
       --gold-glint: #3cc795;
     }
-
-    html, body { background: var(--page-bg); }
 
     /* ---------- Hidden-but-readable helpers ---------- */
     .sr-only,
