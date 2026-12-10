@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watch Face</title>
+
+  <link rel="icon" href="../favicon.png" type="image/png" sizes="512x512" />
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="stylesheet" href="../styles.css" />
+
+  <style>
+    html, body { height: 100%; overflow: hidden; }
+    body { display: flex; align-items: center; justify-content: center; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* One composition that always fits the screen: 16:10 on landscape, tall on portrait */
+    #stage {
+      position: relative; container-type: inline-size;
+      aspect-ratio: 160 / 100;
+      width: min(100vw - 1.5rem, (100vh - 1.5rem) * 1.6);
+    }
+    @media (max-aspect-ratio: 1/1) {
+      #stage { aspect-ratio: 100 / 170; width: min(100vw - 1rem, (100vh - 1rem) * 100 / 170); }
+    }
+
+    figure { position: absolute; margin: 0; animation: rise 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+    figure svg { display: block; width: 100%; overflow: visible; }
+    figure svg text { font-family: var(--body-font); text-anchor: middle; dominant-baseline: central; }
+    figcaption { text-align: center; font-style: italic; color: var(--text-color); font-size: max(9px, 1.1cqw); margin-top: 0.15em; line-height: 1; }
+    #stage > svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    #stage.nocap figcaption { visibility: hidden; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { figure { animation: none; } }
+  </style>
+</head>
+
+<body>
+  <h1 class="sr-only">Watch Face</h1>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <radialGradient id="wash" cx="40%" cy="35%" r="80%"><stop offset="0" stop-color="#fffefb"/><stop offset="1" stop-color="#f6f3eb"/></radialGradient>
+    </defs>
+  </svg>
+  <div id="stage"></div>
+
+  <script>
+  (() => {
+    // ---------- Settings ----------
+    const SHOW_CAPTIONS = true;   // false hides the italic caption under each dial
+
+    const NS = 'http://www.w3.org/2000/svg', TZ = 'America/Toronto', SYN = 29.530588853;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const INK = css('--text-color'), BLUE = css('--accent-color');
+    const stage = document.getElementById('stage');
+    stage.classList.toggle('nocap', !SHOW_CAPTIONS);
+    const bg = mk0('svg', { class: 'bg', preserveAspectRatio: 'none' });
+    function mk0(t, a) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); stage.append(e); return e; }
+
+    // [centre x, centre y, diameter] in stage units: 160 x 100 (landscape) or 100 x 170 (portrait)
+    const LAYOUT = {
+      land: { W: 160, H: 100, f: [[64, 52, 44], [102, 36, 34], [82, 82, 20], [24, 18, 18], [136, 22, 26], [14, 52, 16], [140, 60, 24], [116, 84, 26], [34, 80, 28], [62, 12, 16]] },
+      port: { W: 100, H: 170, f: [[44, 60, 60], [70, 108, 40], [28, 118, 24], [82, 16, 20], [86, 40, 18], [14, 16, 18], [48, 16, 20], [82, 146, 28], [22, 146, 28], [52, 158, 16]] }
+    };
+
+    const mk = (t, a, p, txt) => {
+      const e = document.createElementNS(NS, t);
+      for (const k in a) e.setAttribute(k, a[k]);
+      if (txt !== undefined) e.textContent = txt;
+      p.append(e); return e;
+    };
+    const pol = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; };
+    const tick = (s, r1, r2, deg, w, col = INK) => { const [x1, y1] = pol(r1, deg), [x2, y2] = pol(r2, deg); mk('line', { x1, y1, x2, y2, stroke: col, 'stroke-width': w }, s); };
+    const lab = (s, t, r, deg, size, extra = {}) => { const [x, y] = pol(r, deg); return mk('text', { x, y, 'font-size': size, fill: INK, 'font-weight': 300, ...extra }, s, t); };
+    const ring = (s, r, w = .6, o = 1) => mk('circle', { r, fill: 'none', stroke: INK, 'stroke-width': w, opacity: o }, s);
+
+    // An unfilled dial: double case line, a faint wash, a little engraved rosette in the middle
+    const figs = [];
+    function make(caption, inner = true) {
+      const fig = document.createElement('figure');
+      fig.style.animationDelay = (figs.length * .09) + 's';
+      const s = mk('svg', { viewBox: '-110 -110 220 220' }, fig);
+      ring(s, 108.5, 1.2); ring(s, 106, .35);
+      mk('circle', { r: 105, fill: 'url(#wash)', stroke: INK, 'stroke-width': .5, 'fill-opacity': 1 }, s);
+      if (inner) ring(s, 48, .3, .55);
+      const g = mk('g', { opacity: .3 }, s);
+      for (let i = 0; i < 60; i++) tick(g, 7, 20, i * 6, .3);
+      ring(g, 20, .4); ring(g, 7, .4);
+      const cap = document.createElement('figcaption'); cap.textContent = caption;
+      fig.append(cap); stage.append(fig); figs.push(fig);
+      return { s, cap };
+    }
+
+    function railway(f, n = 60, r1 = 90, r2 = 100, every = 5) {
+      ring(f.s, r1, .6); ring(f.s, r2, .6);
+      for (let i = 0; i < n; i++) {
+        if (i % every) tick(f.s, r1, r2, i * 360 / n, .4);
+        else { const [x, y] = pol((r1 + r2) / 2, i * 360 / n); mk('circle', { cx: x, cy: y, r: 2.2, fill: 'none', stroke: INK, 'stroke-width': .6 }, f.s); }
+      }
+    }
+
+    // Hand: hollow outline with a blue spine (hollow) or solid blue; returns a setter taking degrees
+    function hand(f, len, w, tail = 16, hollow = false) {
+      const g = mk('g', {}, f.s);
+      mk('path', { d: `M0 ${-len} L${w} ${-len * .6} L${w * .55} ${tail} L${-w * .55} ${tail} L${-w} ${-len * .6} Z`, fill: hollow ? '#fff' : BLUE, stroke: BLUE, 'stroke-width': hollow ? 1.1 : .5 }, g);
+      if (hollow) mk('line', { y1: -len * .94, y2: tail * .8, stroke: BLUE, 'stroke-width': .5 }, g);
+      mk('circle', { r: w * 1.6, fill: '#fff', stroke: BLUE, 'stroke-width': 1 }, g); mk('circle', { r: w * .45, fill: BLUE }, g);
+      return a => g.setAttribute('transform', `rotate(${a})`);
+    }
+
+    const D3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const band = (f, r = 98, r2 = 92) => { ring(f.s, r, .7); ring(f.s, r2, .35); };
+
+    // 1. Hours
+    const fH = make('hours'); railway(fH);
+    for (let i = 0; i < 12; i++) lab(fH.s, i || 12, 72, i * 30, 21);
+    const setH = hand(fH, 56, 5.5, 16, true);
+
+    // 2. Minutes
+    const fM = make('minutes'); railway(fM);
+    for (let i = 1; i <= 12; i++) lab(fM.s, i * 5, 72, i * 30, 17);
+    const setM = hand(fM, 86, 4.2, 16, true);
+
+    // 3. Seconds
+    const fS = make('seconds'); band(fS);
+    for (let i = 0; i < 60; i++) tick(fS.s, i % 5 ? 92 : 87, 98, i * 6, i % 5 ? .4 : 1);
+    [[60, 0], [15, 90], [30, 180], [45, 270]].forEach(([t, a]) => lab(fS.s, t, 68, a, 17));
+    const setS = hand(fS, 92, 1.6, 24);
+
+    // 4. Day of the week
+    const fW = make('day'); band(fW);
+    D3.forEach((t, i) => { tick(fW.s, 92, 98, i * 360 / 7, 1); lab(fW.s, t, 68, i * 360 / 7, 15); });
+    const setW = hand(fW, 48, 4);
+
+    // 5. Date
+    const fD = make('date'); band(fD, 98, 93);
+    for (let i = 0; i < 31; i++) { tick(fD.s, 93, 98, i * 360 / 31, .6); lab(fD.s, i + 1, 80, i * 360 / 31, 9); }
+    const setD = hand(fD, 66, 3.6);
+
+    // 6. Month
+    const fMo = make('month'); band(fMo);
+    M3.forEach((t, i) => { tick(fMo.s, 92, 98, i * 30, 1); lab(fMo.s, t, 69, i * 30, 13.5); });
+    const setMo = hand(fMo, 50, 4);
+
+    // 7. Year (decade dial; the hand creeps toward the next digit)
+    const fY = make('year'); band(fY);
+    for (let i = 0; i < 10; i++) { tick(fY.s, 92, 98, i * 36, 1); lab(fY.s, i, 70, i * 36, 22); }
+    for (let i = 0; i < 120; i++) if (i % 12) tick(fY.s, 94, 98, i * 3, .3);
+    const setY = hand(fY, 52, 4);
+
+    // 8. Moon
+    const fMn = make('moon', false); band(fMn, 98, 90);
+    for (let i = 0; i < 30; i++) tick(fMn.s, 90, i % 5 ? 95 : 98, i * 12, .5);
+    [[-62, -40, .9], [58, -52, .7], [-70, 30, .8], [64, 44, 1], [-26, 70, .6], [30, -72, .8], [8, 74, .6], [-48, -66, .6], [72, -6, .7]].forEach(([x, y, r]) =>
+      mk('circle', { cx: x, cy: y, r, fill: INK, opacity: .7 }, fMn.s));
+    mk('circle', { r: 47, fill: '#fff', stroke: INK, 'stroke-width': .5 }, fMn.s);
+    ring(fMn.s, 44, .3, .5);
+    const moonLit = mk('path', { fill: BLUE, 'fill-opacity': .85 }, fMn.s);
+    ring(fMn.s, 47, .5);
+    const moonDot = mk('circle', { r: 3, fill: '#fff', stroke: INK, 'stroke-width': .8 }, fMn.s);
+
+    // 9. Day and night
+    const fN = make('day & night'); railway(fN, 24, 90, 100, 1);
+    const arc = (a0, a1, r) => { const [x0, y0] = pol(r, a0), [x1, y1] = pol(r, a1); return `M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+    mk('path', { d: arc(300, 450, 84), fill: 'none', stroke: BLUE, 'stroke-width': 3, opacity: .3 }, fN.s);
+    [[0, 24], [6, 6], [12, 12], [18, 18]].forEach(([h, t]) => lab(fN.s, t, 72, h * 15, 17));
+    [3, 9, 15, 21].forEach(h => lab(fN.s, h, 72, h * 15, 10));
+    const [sx, sy] = pol(50, 180);
+    mk('circle', { cx: sx, cy: sy, r: 5.5, fill: 'none', stroke: INK, 'stroke-width': .9 }, fN.s);
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; mk('line', { x1: sx + 8 * Math.cos(a), y1: sy + 8 * Math.sin(a), x2: sx + 11.5 * Math.cos(a), y2: sy + 11.5 * Math.sin(a), stroke: INK, 'stroke-width': .7 }, fN.s); }
+    const [mx, my] = pol(50, 0);
+    mk('circle', { cx: mx, cy: my, r: 6, fill: 'none', stroke: INK, 'stroke-width': .9 }, fN.s);
+    mk('circle', { cx: mx + 3, cy: my - 2, r: 5.2, fill: '#fff' }, fN.s);
+    const setN = hand(fN, 62, 3.8);
+
+    // 10. Season
+    const fSe = make('season', false); band(fSe);
+    for (let i = 0; i < 52; i++) tick(fSe.s, 92, i % 13 ? 96 : 98, i * 360 / 52, i % 13 ? .4 : 1);
+    [['Spring', 78], ['Summer', 170], ['Autumn', 262], ['Winter', 350]].forEach(([t, a]) => {
+      tick(fSe.s, 78, 98, a, 1, BLUE);
+      lab(fSe.s, t, 60, a, 15, { 'font-style': 'italic' });
+    });
+    const setSe = hand(fSe, 74, 4);
+
+    // ---------- Decoration behind the dials: orbits, scales and fine connecting lines ----------
+    function decor(L) {
+      bg.replaceChildren(); bg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+      const S = { fill: 'none', stroke: INK, 'vector-effect': 'non-scaling-stroke' };
+      const circ = (i, dr, w = .5, o = .6, dash) => { const [x, y, d] = L.f[i]; mk('circle', { ...S, cx: x, cy: y, r: d / 2 + dr, 'stroke-width': w, opacity: o, ...(dash ? { 'stroke-dasharray': dash } : {}) }, bg); };
+      const scale = (i, dr, len, step) => {
+        const [x, y, d] = L.f[i], r = d / 2 + dr;
+        for (let a = 0; a < 360; a += step) { const t = a * Math.PI / 180, c = Math.cos(t), n = Math.sin(t); mk('line', { ...S, x1: x + r * c, y1: y + r * n, x2: x + (r + len) * c, y2: y + (r + len) * n, 'stroke-width': .5, opacity: .6 }, bg); }
+      };
+      const link = (i, j) => {
+        const [x1, y1] = L.f[i], [x2, y2] = L.f[j];
+        mk('line', { ...S, x1, y1, x2, y2, 'stroke-width': .5, opacity: .4 }, bg);
+        mk('circle', { cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, r: .35, fill: INK }, bg);
+      };
+      [[0, 1], [0, 2], [0, 8], [0, 3], [0, 9], [0, 5], [1, 4], [1, 6], [2, 7]].forEach(([i, j]) => link(i, j));
+      circ(0, 2.2, 1, 1); scale(0, 3.5, 1.4, 3); circ(0, 5.8, .5, .7); circ(0, 9, .5, .6, '1 4'); circ(0, 16, .5, .4, '6 4'); circ(0, 26, .5, .3);
+      circ(1, 2.2, .9, 1); scale(1, 3.5, 1.2, 6); circ(1, 5.5, .5, .7); circ(1, 9, .5, .5, '1 4'); circ(1, 15, .5, .3, '6 4');
+      circ(2, 1.8, .8, 1); scale(2, 3, 1, 12); circ(2, 5.2, .5, .6, '1 3'); circ(2, 10, .5, .35);
+      circ(8, 2, .8, 1); scale(8, 3, 1.2, 15); circ(8, 5.5, .5, .6, '1 4');
+      [3, 4, 5, 6, 7, 9].forEach(i => { circ(i, 1.5, .5, .8); circ(i, 3.2, .4, .4, '1 3'); });
+      [[.5, .04], [.06, .92], [.96, .42], [.7, .95], [.3, .5], [.86, .08]].forEach(([u, v]) => {
+        const x = u * L.W, y = v * L.H;
+        mk('path', { ...S, d: `M${x - 1.1} ${y}H${x + 1.1}M${x} ${y - 1.1}V${y + 1.1}`, 'stroke-width': .6 }, bg);
+      });
+    }
+
+    // ---------- Layout: place each dial, re-place when the orientation flips ----------
+    const mq = matchMedia('(max-aspect-ratio: 1/1)');
+    function place() {
+      const L = mq.matches ? LAYOUT.port : LAYOUT.land;
+      decor(L);
+      figs.forEach((fig, i) => {
+        const [cx, cy, d] = L.f[i];
+        fig.style.left = (cx - d / 2) / L.W * 100 + '%';
+        fig.style.top = (cy - d / 2) / L.H * 100 + '%';
+        fig.style.width = d / L.W * 100 + '%';
+      });
+    }
+    mq.addEventListener('change', place); place();
+
+    // ---------- Time ----------
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', weekday: 'short' });
+    let T = {}, dim, doy, diy, last = -1;
+    function parse() {
+      const p = Object.fromEntries(fmt.formatToParts(new Date()).filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
+      T = { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour, mi: +p.minute, s: +p.second, wd: D3.indexOf(p.weekday) };
+      dim = new Date(Date.UTC(T.y, T.mo, 0)).getUTCDate();
+      const y0 = Date.UTC(T.y, 0, 1);
+      doy = Math.round((Date.UTC(T.y, T.mo - 1, T.d) - y0) / 864e5) + 1;
+      diy = Math.round((Date.UTC(T.y + 1, 0, 1) - y0) / 864e5);
+      fY.cap.textContent = 'year, ' + Math.floor(T.y / 10) * 10 + 's';
+      const age = (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % SYN + SYN) % SYN, p0 = age / SYN;
+      const k = Math.cos(2 * Math.PI * p0), rx = Math.abs(k) * 44, wax = p0 < .5;
+      moonLit.setAttribute('d', `M0 -44 A44 44 0 0 ${wax ? 1 : 0} 0 44 A${rx} 44 0 0 ${wax ? (k > 0 ? 0 : 1) : (k > 0 ? 1 : 0)} 0 -44Z`);
+      const [dx, dy] = pol(80, p0 * 360); moonDot.setAttribute('cx', dx); moonDot.setAttribute('cy', dy);
+    }
+
+    function frame() {
+      const now = Date.now(), sec = Math.floor(now / 1000);
+      if (sec !== last) { last = sec; parse(); }
+      const s = T.s + (reduce ? 0 : (now % 1000) / 1000), m = T.mi + s / 60, h24 = T.h + m / 60, df = h24 / 24;
+      setH((h24 % 12) * 30);
+      setM(m * 6);
+      setS(s * 6);
+      setW(T.wd * 360 / 7);
+      setD((T.d - 1) * 360 / 31);
+      setMo((T.mo - 1 + (T.d - 1 + df) / dim) * 30);
+      setY(((T.y % 10) + (doy - 1 + df) / diy) * 36);
+      setN(h24 * 15);
+      setSe((doy - 1 + df) / diy * 360);
+      requestAnimationFrame(frame);
+    }
+    frame();
+  })();
+  </script>
+</body>
+
+</html>
