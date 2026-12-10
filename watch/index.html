@@ -6,6 +6,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Watch Face</title>
 
+  <script>
+    // ---------- Settings ----------
+    const SHOW_CAPTIONS = true;   // false hides the italic caption under each dial
+    const THEME = 'auto';         // 'light', 'dark', or 'auto' (follows the device)
+
+    (() => {
+      const mq = matchMedia('(prefers-color-scheme: dark)');
+      const apply = () => { document.documentElement.dataset.theme = THEME === 'auto' ? (mq.matches ? 'dark' : 'light') : THEME; };
+      apply();
+      if (THEME === 'auto') mq.addEventListener('change', apply);
+    })();
+  </script>
+
   <link rel="icon" href="../favicon.png" type="image/png" sizes="512x512" />
   <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -14,6 +27,13 @@
   <link rel="stylesheet" href="../styles.css" />
 
   <style>
+    :root { --page: #fff; --paper: #fff; --wash1: #fffefb; --wash2: #f6f3eb; }
+    html[data-theme="dark"] {
+      --page: #0d1015; --paper: #0d1015; --wash1: #141922; --wash2: #0d1015;
+      --text-color: #e8e4da; --accent-color: #7fb2ea; --accent-deep: #e8e4da;
+      color-scheme: dark;
+    }
+    html { background: var(--page); }
     html, body { height: 100%; overflow: hidden; }
     body { display: flex; align-items: center; justify-content: center; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -31,9 +51,9 @@
     figure { position: absolute; margin: 0; animation: rise 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
     figure svg { display: block; width: 100%; overflow: visible; }
     figure svg text { font-family: var(--body-font); text-anchor: middle; dominant-baseline: central; }
-    figcaption { text-align: center; font-style: italic; color: var(--text-color); font-size: max(9px, 1.1cqw); margin-top: 0.15em; line-height: 1; }
+    figure svg text.orbit { font-style: italic; font-weight: 300; dominant-baseline: auto; stroke: var(--paper); stroke-linejoin: round; paint-order: stroke; }
     #stage > svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-    #stage.nocap figcaption { visibility: hidden; }
+    #stage.nocap .orbit { visibility: hidden; }
     @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { figure { animation: none; } }
   </style>
@@ -43,20 +63,17 @@
   <h1 class="sr-only">Watch Face</h1>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
-      <radialGradient id="wash" cx="40%" cy="35%" r="80%"><stop offset="0" stop-color="#fffefb"/><stop offset="1" stop-color="#f6f3eb"/></radialGradient>
+      <radialGradient id="wash" cx="40%" cy="35%" r="80%"><stop offset="0" style="stop-color: var(--wash1)"/><stop offset="1" style="stop-color: var(--wash2)"/></radialGradient>
     </defs>
   </svg>
   <div id="stage"></div>
 
   <script>
   (() => {
-    // ---------- Settings ----------
-    const SHOW_CAPTIONS = true;   // false hides the italic caption under each dial
-
     const NS = 'http://www.w3.org/2000/svg', TZ = 'America/Toronto', SYN = 29.530588853;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-    const INK = css('--text-color'), BLUE = css('--accent-color');
+    const INK = 'var(--text-color)', BLUE = 'var(--accent-color)';
     const stage = document.getElementById('stage');
     stage.classList.toggle('nocap', !SHOW_CAPTIONS);
     const bg = mk0('svg', { class: 'bg', preserveAspectRatio: 'none' });
@@ -64,8 +81,8 @@
 
     // [centre x, centre y, diameter] in stage units: 160 x 100 (landscape) or 100 x 170 (portrait)
     const LAYOUT = {
-      land: { W: 160, H: 100, f: [[64, 52, 44], [102, 36, 34], [82, 82, 20], [24, 18, 18], [136, 22, 26], [14, 52, 16], [140, 60, 24], [116, 84, 26], [34, 80, 28], [62, 12, 16]] },
-      port: { W: 100, H: 170, f: [[44, 60, 60], [70, 108, 40], [28, 118, 24], [82, 16, 20], [86, 40, 18], [14, 16, 18], [48, 16, 20], [82, 146, 28], [22, 146, 28], [52, 158, 16]] }
+      land: { W: 160, H: 100, f: [[62, 50, 50], [106, 32, 40], [88, 80, 26], [22, 20, 22], [140, 20, 28], [20, 50, 20], [142, 56, 26], [118, 82, 28], [30, 80, 30], [60, 12, 20]] },
+      port: { W: 100, H: 170, f: [[42, 58, 58], [68, 112, 46], [24, 118, 30], [84, 16, 22], [88, 44, 22], [14, 16, 22], [48, 12, 22], [74, 152, 28], [24, 150, 30], [86, 72, 20]] }
     };
 
     const mk = (t, a, p, txt) => {
@@ -80,7 +97,7 @@
     const ring = (s, r, w = .6, o = 1) => mk('circle', { r, fill: 'none', stroke: INK, 'stroke-width': w, opacity: o }, s);
 
     // An unfilled dial: double case line, a faint wash, a little engraved rosette in the middle
-    const figs = [];
+    const figs = [], orbits = [];
     function make(caption, inner = true) {
       const fig = document.createElement('figure');
       fig.style.animationDelay = (figs.length * .09) + 's';
@@ -91,8 +108,12 @@
       const g = mk('g', { opacity: .3 }, s);
       for (let i = 0; i < 60; i++) tick(g, 7, 20, i * 6, .3);
       ring(g, 20, .4); ring(g, 7, .4);
-      const cap = document.createElement('figcaption'); cap.textContent = caption;
-      fig.append(cap); stage.append(fig); figs.push(fig);
+      // Caption rides an arc just outside the case; place() picks the roomiest side and the size
+      const id = 'orb' + figs.length;
+      const path = mk('path', { id, fill: 'none', stroke: 'none' }, s);
+      const text = mk('text', { class: 'orbit', fill: INK }, s);
+      const cap = mk('textPath', { href: '#' + id, startOffset: '50%' }, text, caption);
+      stage.append(fig); figs.push(fig); orbits.push({ path, text });
       return { s, cap };
     }
 
@@ -107,9 +128,9 @@
     // Hand: hollow outline with a blue spine (hollow) or solid blue; returns a setter taking degrees
     function hand(f, len, w, tail = 16, hollow = false) {
       const g = mk('g', {}, f.s);
-      mk('path', { d: `M0 ${-len} L${w} ${-len * .6} L${w * .55} ${tail} L${-w * .55} ${tail} L${-w} ${-len * .6} Z`, fill: hollow ? '#fff' : BLUE, stroke: BLUE, 'stroke-width': hollow ? 1.1 : .5 }, g);
+      mk('path', { d: `M0 ${-len} L${w} ${-len * .6} L${w * .55} ${tail} L${-w * .55} ${tail} L${-w} ${-len * .6} Z`, fill: hollow ? 'var(--paper)' : BLUE, stroke: BLUE, 'stroke-width': hollow ? 1.1 : .5 }, g);
       if (hollow) mk('line', { y1: -len * .94, y2: tail * .8, stroke: BLUE, 'stroke-width': .5 }, g);
-      mk('circle', { r: w * 1.6, fill: '#fff', stroke: BLUE, 'stroke-width': 1 }, g); mk('circle', { r: w * .45, fill: BLUE }, g);
+      mk('circle', { r: w * 1.6, fill: 'var(--paper)', stroke: BLUE, 'stroke-width': 1 }, g); mk('circle', { r: w * .45, fill: BLUE }, g);
       return a => g.setAttribute('transform', `rotate(${a})`);
     }
 
@@ -159,11 +180,11 @@
     for (let i = 0; i < 30; i++) tick(fMn.s, 90, i % 5 ? 95 : 98, i * 12, .5);
     [[-62, -40, .9], [58, -52, .7], [-70, 30, .8], [64, 44, 1], [-26, 70, .6], [30, -72, .8], [8, 74, .6], [-48, -66, .6], [72, -6, .7]].forEach(([x, y, r]) =>
       mk('circle', { cx: x, cy: y, r, fill: INK, opacity: .7 }, fMn.s));
-    mk('circle', { r: 47, fill: '#fff', stroke: INK, 'stroke-width': .5 }, fMn.s);
+    mk('circle', { r: 47, fill: 'var(--paper)', stroke: INK, 'stroke-width': .5 }, fMn.s);
     ring(fMn.s, 44, .3, .5);
     const moonLit = mk('path', { fill: BLUE, 'fill-opacity': .85 }, fMn.s);
     ring(fMn.s, 47, .5);
-    const moonDot = mk('circle', { r: 3, fill: '#fff', stroke: INK, 'stroke-width': .8 }, fMn.s);
+    const moonDot = mk('circle', { r: 3, fill: 'var(--paper)', stroke: INK, 'stroke-width': .8 }, fMn.s);
 
     // 9. Day and night
     const fN = make('day & night'); railway(fN, 24, 90, 100, 1);
@@ -176,7 +197,7 @@
     for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; mk('line', { x1: sx + 8 * Math.cos(a), y1: sy + 8 * Math.sin(a), x2: sx + 11.5 * Math.cos(a), y2: sy + 11.5 * Math.sin(a), stroke: INK, 'stroke-width': .7 }, fN.s); }
     const [mx, my] = pol(50, 0);
     mk('circle', { cx: mx, cy: my, r: 6, fill: 'none', stroke: INK, 'stroke-width': .9 }, fN.s);
-    mk('circle', { cx: mx + 3, cy: my - 2, r: 5.2, fill: '#fff' }, fN.s);
+    mk('circle', { cx: mx + 3, cy: my - 2, r: 5.2, fill: 'var(--paper)' }, fN.s);
     const setN = hand(fN, 62, 3.8);
 
     // 10. Season
@@ -225,8 +246,29 @@
         fig.style.top = (cy - d / 2) / L.H * 100 + '%';
         fig.style.width = d / L.W * 100 + '%';
       });
+
+      // Captions: pick, for each dial, the free side with most room (clear of neighbours and the edges)
+      const sw = stage.clientWidth, unit = sw / L.W, px = Math.max(9, sw * .011), sizeU = px / unit;
+      orbits.forEach((o, i) => {
+        const [cx, cy, d] = L.f[i], reach = d / 2 + sizeU * 2;
+        let best = 0, bestScore = -Infinity;
+        for (let a = 0; a < 360; a += 15) {
+          let score = Infinity;
+          for (const da of [-40, 0, 40]) {
+            const [x, y] = pol(reach, a + da); const X = cx + x, Y = cy + y;
+            score = Math.min(score, X - sizeU, L.W - X - sizeU, Y - sizeU, L.H - Y - sizeU * 2);
+            L.f.forEach(([ox, oy, od], j) => { if (j !== i) score = Math.min(score, Math.hypot(X - ox, Y - oy) - od / 2); });
+          }
+          if (score > bestScore) { bestScore = score; best = a; }
+        }
+        const size = px * 220 / (d * unit), ccw = Math.cos(best * Math.PI / 180) < -.3;
+        const R = 110 + 4 + size * .15 + (ccw ? size * .8 : 0);
+        const [x0, y0] = pol(R, ccw ? best + 85 : best - 85), [x1, y1] = pol(R, ccw ? best - 85 : best + 85);
+        o.path.setAttribute('d', `M${x0} ${y0} A${R} ${R} 0 0 ${ccw ? 0 : 1} ${x1} ${y1}`);
+        o.text.setAttribute('font-size', size); o.text.style.strokeWidth = size * .5;
+      });
     }
-    mq.addEventListener('change', place); place();
+    mq.addEventListener('change', place); addEventListener('resize', place); place();
 
     // ---------- Time ----------
     const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', weekday: 'short' });
