@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta name="robots" content="noindex, nofollow">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Beautiful Names</title>
+
+  <!-- =====================================================================
+       SETTINGS — everything you are likely to want to change is right here
+       ===================================================================== -->
+  <script>
+    // Which layout the page opens in: 'large' or 'normal'
+    const DEFAULT_MODE = 'large';
+
+    // true  = a reader's own Large/Normal choice is remembered in their browser
+    //         (and wins over DEFAULT_MODE on their later visits)
+    // false = every visit opens in DEFAULT_MODE
+    const REMEMBER_MODE = true;
+
+    // Same key as the Qur’an page, so the choice is shared between the two pages.
+    // Change this string if you would rather the two pages remembered separately.
+    const MODE_KEY = 'quran-reader-mode';
+  </script>
+
+  <!-- Applies the layout mode before the page paints, so nothing flashes -->
+  <script>
+    (() => {
+      const root = document.documentElement;
+      let mode = DEFAULT_MODE === 'normal' ? 'normal' : 'large';
+      if (REMEMBER_MODE) {
+        try {
+          const saved = localStorage.getItem(MODE_KEY);
+          if (saved === 'large' || saved === 'normal') mode = saved;
+        } catch (e) { /* storage blocked: fall back to the default */ }
+      }
+      root.dataset.mode = mode;
+    })();
+  </script>
+
+  <link rel="icon" href="../favicon.png" type="image/png" sizes="512x512" />
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="stylesheet" href="../styles.css" />
+
+  <style>
+    /* Arabic face (path is relative to this page) */
+    @font-face {
+      font-family: 'Amoshref Thulth';
+      src: url('../fonts/amoshref-thulth.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* Page-specific additions; shared colours and fonts come from ../styles.css.
+       The default rules are the Normal layout (the same column as the other pages);
+       rules scoped to html[data-mode="large"] turn it into the Large layout. */
+
+    :root {
+      /* Links in the text colour for this page (overrides the blue from ../styles.css) */
+      --accent-color: var(--text-color);
+      --accent-deep: var(--text-color);
+
+      /* Large mode type */
+      --verse-weight: 300;
+      --verse-size: clamp(1.55rem, 0.85rem + 2.2vw, 2.9rem);
+
+      /* Arabic type */
+      --arabic-font: 'Amoshref Thulth', 'Scheherazade New', 'Traditional Arabic', serif;
+      --arabic-size: 1.9rem;
+    }
+
+    /* ---------- Hidden-but-readable helper ---------- */
+    .sr-only,
+    html[data-mode="large"] .page-title {
+      position: absolute;
+      width: 1px; height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    /* ---------- Page frame ---------- */
+    html[data-mode="large"] .reader-page {
+      max-width: 78rem;
+      padding: 1.75rem clamp(1.25rem, 5vw, 4rem) 3rem;
+    }
+
+    /* ---------- Top row: the layout switch, on the right ---------- */
+    .toprow {
+      display: flex;
+      justify-content: flex-end;
+      align-items: baseline;
+      margin-bottom: 0.5rem;
+    }
+
+    html[data-mode="large"] .toprow {
+      margin-bottom: clamp(1.5rem, 4vw, 3rem);
+    }
+
+    .modes {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      color: var(--muted-color);
+    }
+
+    .modes button {
+      font: inherit;
+      color: var(--accent-color);
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-thickness: 0.5px;
+      text-underline-offset: 1px;
+      transition: color 0.15s ease;
+    }
+    .modes button:hover { color: var(--accent-deep); }
+    .modes button[aria-pressed="true"] {
+      color: var(--text-color);
+      text-decoration: none;
+      cursor: default;
+    }
+
+    /* ---------- Names ---------- */
+    .names.enter { animation: enter 0.35s ease-out; }
+    @keyframes enter { from { opacity: 0; } to { opacity: 1; } }
+
+    /* Each row: number | translation (left) ... Arabic (right) */
+    .name {
+      display: grid;
+      grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 0.75rem;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .name:last-child { border-bottom: none; }
+
+    .nnum {
+      color: var(--muted-color);
+      font-variant-numeric: tabular-nums;
+    }
+    .nnum::after { content: '.'; }
+
+    .ntrans { min-width: 0; }
+
+    .narabic {
+      font-family: var(--arabic-font);
+      font-size: var(--arabic-size);
+      line-height: 1.7;          /* generous, so Thuluth diacritics are never clipped */
+      text-align: right;
+      white-space: nowrap;
+      color: var(--text-color);
+    }
+
+    /* Briefly highlight a name opened via #number */
+    .name:target { background: var(--code-bg); }
+
+    /* ---------- Large layout ---------- */
+    html[data-mode="large"] .names {
+      --num-scale: 0.55;
+      --num-col: calc(var(--verse-size) * (var(--num-scale) * 2.2 + 0.5));
+    }
+
+    html[data-mode="large"] .name {
+      grid-template-columns: var(--num-col) minmax(0, 1fr) auto;
+      column-gap: 1rem;
+      padding: 0.6em 0;
+    }
+
+    html[data-mode="large"] .ntrans,
+    html[data-mode="large"] .nnum {
+      font-size: var(--verse-size);
+      font-weight: var(--verse-weight);
+      line-height: 1.28;
+      letter-spacing: -0.012em;
+      text-wrap: pretty;
+      color: var(--text-color);
+    }
+
+    html[data-mode="large"] .nnum {
+      font-size: calc(var(--verse-size) * var(--num-scale));
+      color: var(--muted-color);
+    }
+
+    html[data-mode="large"] .narabic {
+      font-size: calc(var(--verse-size) * 1.35);
+    }
+
+    /* ---------- Caption, status ---------- */
+    .caption {
+      text-align: center;
+      color: var(--muted-color);
+      margin-top: 1.25rem;
+      margin-bottom: 0;
+    }
+
+    html[data-mode="large"] .caption {
+      text-align: left;
+      font-size: 0.9rem;
+      margin: 2.5rem 0 0 var(--num-col, 3rem);
+    }
+
+    .status { color: var(--muted-color); }
+    .error { color: #a02020; }
+
+    /* ---------- Phones: the Arabic drops beneath its translation ---------- */
+    @media (max-width: 520px) {
+      .name,
+      html[data-mode="large"] .name {
+        grid-template-columns: auto minmax(0, 1fr);
+        row-gap: 0;
+      }
+      .narabic {
+        grid-column: 1 / -1;
+        text-align: right;
+      }
+      html[data-mode="large"] .narabic { font-size: calc(var(--verse-size) * 1.2); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .names.enter { animation: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container reader-page">
+
+    <div class="toprow">
+      <div class="modes" role="group" aria-label="Layout">
+        <button type="button" data-mode="large" aria-pressed="false">Large</button>
+        <span aria-hidden="true">&middot;</span>
+        <button type="button" data-mode="normal" aria-pressed="false">Normal</button>
+      </div>
+    </div>
+
+    <header>
+      <h1 class="page-title">The Beautiful Names</h1>
+    </header>
+
+    <article class="names" id="reader" aria-live="polite">
+      <p class="status">Loading names&hellip;</p>
+    </article>
+  </main>
+
+  <script>
+    (() => {
+      const DATA_URL = 'names.json';
+
+      const el = (tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      };
+
+      const reader = document.getElementById('reader');
+      const modeButtons = document.querySelectorAll('.modes button');
+
+      // ---------- Large / Normal ----------
+      function setMode(mode, remember) {
+        document.documentElement.dataset.mode = mode;
+        modeButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+        if (remember && REMEMBER_MODE) {
+          try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* storage blocked */ }
+        }
+      }
+      modeButtons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode, true)));
+      setMode(document.documentElement.dataset.mode, false);
+
+      async function init() {
+        try {
+          const r = await fetch(DATA_URL);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const list = await r.json();
+          if (!Array.isArray(list) || !list.length) throw new Error('no names in file');
+
+          list.sort((a, b) => a.number - b.number);
+
+          reader.textContent = '';
+          for (const n of list) {
+            const row = el('div', 'name');
+            row.id = String(n.number);
+            row.append(el('span', 'nnum', n.number));
+            row.append(el('span', 'ntrans', n.translation || ''));
+
+            const ar = el('span', 'narabic', n.name || '');
+            ar.lang = 'ar';
+            ar.dir = 'rtl';
+            row.append(ar);
+
+            reader.append(row);
+          }
+          reader.append(el('p', 'caption', `${list.length} names`));
+
+          reader.classList.remove('enter');
+          void reader.offsetWidth;
+          reader.classList.add('enter');
+
+          // Open straight to a name, e.g. names/#12
+          const h = location.hash.slice(1);
+          if (h) {
+            const target = document.getElementById(h);
+            if (target) target.scrollIntoView();
+          }
+        } catch (e) {
+          console.error('Could not load ' + DATA_URL + ':', e);
+          reader.textContent = '';
+          reader.append(el('p', 'error', `Could not load the names (${e.message}).`));
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+
+</html>
