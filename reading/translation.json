@@ -18,15 +18,25 @@
       "complete": false,
       "verses": {
         "21": "O mankind: Worship your Lord who created you and all those before you, that haply you might be godfearing.",
-        "22": "Who has made the earth a bed outspread for you, and the sky a magnificent firm-canopied edifice; and send down wondrous water aplenty from the sky, and brought forth with it, from fertile crops, constant lavish provision for you; So give not rivals to Allah while you know.",
+        "22": "Who has made the earth a bed outspread for you, and the sky a magnificent firm-canopied edifice; and sent down wondrous water aplenty from the sky, and brought forth with it, from fertile crops, constant lavish provision for you; So give not rivals to Allah while you know.",
         "255": "Allah, no god is there but He, the Living, the Everlasting Source of All Being, slumber nor sleep overtake Him, His is all that is in the heavens and all on earth. Who should ever intercede with Him save by His leave? He knows all that takes place before their eyes and what lies yet unknown beyond them, and they encompass nothing of His knowledge, but what He wills. His very footstool compasses the heavens and earth, and preserving them burdens Him not, and He is the All-high, the Incomparably Supreme."
       }
     },
-    "88": {
-      "name": "The Whelming Doom",
+    "3": {
+      "name": "The House Of 'Imran",
       "complete": false,
       "verses": {
-        "1": "Has word reached you of the Whelming Doom?"
+        "26": "Say, 'O Allah, Lord of all Sovereign Power: You give power to whomever You will, and wrest power from whomever You will; And exalt whomever You will, and abase whomever You will; In Your hand is all good; Verily You have absolute power to do anything.",
+        "27": "'You enter the dark of night into where the very day was, and enter the dawning day into the departing night; And bring forth the living from the dead, and the dead from the living; And unfailingly provide for whom You will without reckoning.'"
+      }
+    },
+    "103": {
+      "name": "End of the Day",
+      "complete": true,
+      "verses": {
+        "1": "By the End of the Day!",
+        "2": "Truly Man is ruined in loss!",
+        "3": "Save those who believe and work righteous deeds, and bid each other to right, and bid each other to patience."
       }
     },
     "112": {
