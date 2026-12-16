@@ -109,4 +109,5 @@ ax.set_ylim(y_min - 0.5, y_max + 0.5)
 ax.legend()
 
 pub_style.label_panels(ax)
-fig.savefig("pub-thumbs/fryingpan.svg")
+# fig.savefig("pub-thumbs/fryingpan.svg")
+pub_style.show()
