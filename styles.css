@@ -16,7 +16,7 @@
   /* Type */
   --body-font: 'Sentient', system-ui, sans-serif;
   /* --serif-font: 'Instrument Serif'; */
-  --font-mono: 'Lilex', 'SF Mono', ui-monospace, monospace;
+  --font-mono: 'SF Mono', ui-monospace, monospace;
 }
 
 * {
@@ -238,7 +238,7 @@ code {
 
 pre {
   font-family: var(--font-mono);
-  font-size: 0.9em;
+  font-size: 0.85em;
   background: var(--code-bg);
   color: var(--code-text);
   overflow-x: auto;
