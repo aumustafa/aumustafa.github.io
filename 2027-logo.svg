@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="0"  y="0"  width="32" height="32" fill="#88a4c9" />
+  <rect x="32" y="0"  width="32" height="32" fill="#fde8b2" />
+  <rect x="32"  y="32" width="32" height="32" fill="#ff8696" />
+  <rect x="0" y="32" width="32" height="32" fill="#bbe6dd" />
+
+  <text
+    x="32" y="53"
+    font-family="Gambetta, Times, serif"
+    font-size="60"
+    fill="black"
+    font-weight="400"
+    text-anchor="middle"
+  >A</text>
+  
+</svg>

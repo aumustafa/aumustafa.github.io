@@ -113,7 +113,7 @@
     /* ---------- Wikipedia ---------- */
     .wiki-block + .wiki-block { margin-top: 1.75rem; }
     .wiki-block h3 { margin-bottom: 0.6rem; }
-    .wiki-meta { color: var(--muted-color); margin-bottom: 0.9rem; }
+    .wiki-meta { font-style: italic; margin-bottom: 0.9rem; }
     .wiki-small { font-size: 0.85rem; }
     .wiki-title { margin-bottom: 0.2rem; }
     .wiki-text { margin-bottom: 0.9rem; }
@@ -642,16 +642,27 @@
 
       // ---------- Poem of the Day (poetrydb.org, public domain) ----------
       // Picks an author by day, then a poem of at most 40 lines by day, so it changes daily
+      const POEM_MAX_LINES = 40;
+
       async function loadPoem() {
         const box = $('poem');
         try {
           const { authors } = await getJson('https://poetrydb.org/author');
-          const author = authors[dayNum % authors.length];
-          const all = await getJson('https://poetrydb.org/author/' + encodeURIComponent(author));
-          if (!Array.isArray(all) || !all.length) throw new Error('No poems found');
-          const short = all.filter(p => p.lines.length <= 40);
-          const pool = short.length ? short : all;
-          const p = pool[Math.floor(dayNum / authors.length) % pool.length];
+          const n = authors.length;
+
+          // Start with today's author; if they have no short poems, try the next one.
+          let pool = null, skipped = 0;
+          for (; skipped < Math.min(n, 15); skipped++) {
+            const name = authors[(dayNum + skipped) % n];
+            const all = await getJson('https://poetrydb.org/author/' + encodeURIComponent(name));
+            if (!Array.isArray(all)) continue;
+            const short = all.filter(p => Array.isArray(p.lines) && p.lines.length <= POEM_MAX_LINES);
+            if (short.length) { pool = short; break; }
+          }
+          if (!pool) throw new Error('No short poems found');
+
+          // "+ skipped" keeps a skipped day from repeating the next day's poem
+          const p = pool[(Math.floor(dayNum / n) + skipped) % pool.length];
 
           box.textContent = '';
           const byline = el('p', 'poem-byline');
@@ -826,6 +837,10 @@
 
       const yearLabel = y => (y < 0 ? (-y) + ' BC' : String(y));
 
+      // Removes "(pictured)", "(depicted)", "(replica pictured)", "(pictured left)", etc.
+      const stripPictured = s =>
+        String(s || '').replace(/\s*\((?:[a-z]+\s)?(?:pictured|depicted)(?:\s(?:left|right|centre|center|top|bottom))?\)/gi, '');
+      
       function newTab(a) { a.target = '_blank'; a.rel = 'noopener'; return a; }
       function linkEl(text, href) { const a = el('a', '', text); a.href = href; return newTab(a); }
 
@@ -900,7 +915,7 @@
           const li = el('li');
           li.append(el('div', 'otd-year', ev.year != null ? yearLabel(ev.year) : ''));
           const body = el('div', 'otd-body');
-          body.append(el('p', '', ev.text || ''));
+          body.append(el('p', '', stripPictured(ev.text)));
           const pages = (ev.pages || []).slice(0, 3).filter(p => pageLink(p));
           if (pages.length) {
             const rel = el('p', 'otd-related', 'Related: ');
