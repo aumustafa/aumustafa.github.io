@@ -681,7 +681,8 @@
       // the page address, NOT the image, so it is never used as an image source.
       function stripHtml(html) {
         if (!html) return '';
-        const doc = new DOMParser().parseFromString(String(html), 'text/html');
+        // const doc = new DOMParser().parseFromString(String(html), 'text/html');
+        const doc = new DOMParser().parseFromString(String(html).replace(/<br\s*\/?>|<\/p>/gi, ' '), 'text/html');
         return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
       }
 
