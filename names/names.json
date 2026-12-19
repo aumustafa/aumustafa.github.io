@@ -1,7 +1,7 @@
 [
   {
     "number": 1,
-    "name": "الله",
+    "name": "اللَّه",
     "transliteration": "ALLAH",
     "translation": "Allah"
   },
@@ -15,7 +15,7 @@
     "number": 3,
     "name": "الرَّحِيمُ",
     "transliteration": "AR-RAHEEM",
-    "translation": "The All-Compassionate"
+    "translation": "The Compassionate"
   },
   {
     "number": 4,
@@ -39,7 +39,7 @@
     "number": 7,
     "name": "الْمُؤْمِنُ",
     "transliteration": "AL-MU’MIN",
-    "translation": "The All-Protecting"
+    "translation": "The All-protecting"
   },
   {
     "number": 8,
@@ -87,7 +87,7 @@
     "number": 15,
     "name": "الْغَفَّارُ",
     "transliteration": "AL-GHAFFAR",
-    "translation": "The Ever-Forgiving"
+    "translation": "The Ever-forgiving"
   },
   {
     "number": 16,
@@ -99,13 +99,13 @@
     "number": 17,
     "name": "الْوَهَّابُ",
     "transliteration": "AL-WAHHAAB",
-    "translation": "The Ever-Bountiful Giver"
+    "translation": "The Ever-bountiful Giver"
   },
   {
     "number": 18,
     "name": "الرَّزَّاقُ",
     "transliteration": "AR-RAZZAAQ",
-    "translation": "The Ever-Providing"
+    "translation": "The Ever-providing"
   },
   {
     "number": 19,
@@ -117,7 +117,7 @@
     "number": 20,
     "name": "اَلْعَلِيْمُ",
     "transliteration": "AL-‘ALEEM",
-    "translation": "The All-Knowing"
+    "translation": "The All-knowing"
   },
   {
     "number": 21,
@@ -159,13 +159,13 @@
     "number": 27,
     "name": "السَّمِيعُ",
     "transliteration": "AS-SAMEE’",
-    "translation": "The All-Hearing"
+    "translation": "The All-hearing"
   },
   {
     "number": 28,
     "name": "الْبَصِيرُ",
     "transliteration": "AL-BASEER",
-    "translation": "The All-Seeing"
+    "translation": "The All-seeing"
   },
   {
     "number": 29,
@@ -195,7 +195,7 @@
     "number": 33,
     "name": "الْحَلِيمُ",
     "transliteration": "AL-HALEEM",
-    "translation": "The Graciously Long-Forbearing"
+    "translation": "The Graciously Long-forbearing"
   },
   {
     "number": 34,
@@ -207,7 +207,7 @@
     "number": 35,
     "name": "الْغَفُور",
     "transliteration": "AL-GHAFOOR",
-    "translation": "The All-Forgiving"
+    "translation": "The All-forgiving"
   },
   {
     "number": 36,
@@ -219,7 +219,7 @@
     "number": 37,
     "name": "الْعَلِيُّ",
     "transliteration": "AL-‘ALEE",
-    "translation": "The Most High, The Exalted"
+    "translation": "The All-high"
   },
   {
     "number": 38,
@@ -285,7 +285,7 @@
     "number": 48,
     "name": "الْوَدُودُ",
     "transliteration": "AL-WADUD",
-    "translation": "The Most Loving"
+    "translation": "The Ever Tenderly Loving-kind"
   },
   {
     "number": 49,
@@ -321,7 +321,7 @@
     "number": 54,
     "name": "الْقَوِيُ",
     "transliteration": "AL-QAWIYY",
-    "translation": "The All-Strong"
+    "translation": "The Insuperable of Might"
   },
   {
     "number": 55,
@@ -333,13 +333,13 @@
     "number": 56,
     "name": "الْوَلِيُّ",
     "transliteration": "AL-WALIYY",
-    "translation": "The Protecting Associate"
+    "translation": "The All-protecting Friend"
   },
   {
     "number": 57,
     "name": "الْحَمِيدُ",
     "transliteration": "AL-HAMEED",
-    "translation": "The All-Laudable of Boundty"
+    "translation": "The All-laudable of Bounty"
   },
   {
     "number": 58,
@@ -375,13 +375,13 @@
     "number": 63,
     "name": "الْحَيُّ",
     "transliteration": "AL-HAYY",
-    "translation": "The Ever-Living"
+    "translation": "The Living"
   },
   {
     "number": 64,
     "name": "الْقَيُّومُ",
     "transliteration": "AL-QAYYOOM",
-    "translation": "The Sustainer, The Self-Subsisting"
+    "translation": "The Everlasting Source of All Being"
   },
   {
     "number": 65,
@@ -471,7 +471,7 @@
     "number": 79,
     "name": "الْبَرُّ",
     "transliteration": "AL-BARR",
-    "translation": "The Source of All Goodness"
+    "translation": "The All-graciously King"
   },
   {
     "number": 80,
@@ -501,13 +501,13 @@
     "number": 84,
     "name": "َمَالِكُ ٱلْمُلْكُ",
     "transliteration": "MAALIK-UL-MULK",
-    "translation": "Master of the Kingdom, Owner of the Dominion"
+    "translation": "Lord of all Sovereign Power"
   },
   {
     "number": 85,
     "name": "ذُوالْجَلاَلِ وَالإكْرَامِ",
     "transliteration": "DHUL-JALAALI WAL-IKRAAM",
-    "translation": "Lord of Glory and Honour, Lord of Majesty and Generosity"
+    "translation": "Sumpreme in Majesty, All-bounteous in Favour"
   },
   {
     "number": 86,
