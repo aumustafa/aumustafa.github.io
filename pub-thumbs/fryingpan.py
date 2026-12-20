@@ -23,7 +23,7 @@ polynomial_degree = 2
 datasets_to_plot = ["setosa", "virginica"]
 
 pub_style.use()
-fig, ax = pub_style.new_figure(minor_ticks=True, despine=False)
+fig, ax = pub_style.new_figure()
 
 ax.set_xlabel(f"{feature_names[x_col].capitalize()}")
 ax.set_ylabel(f"{feature_names[y_col].capitalize()}")
@@ -31,7 +31,7 @@ ax.set_ylabel(f"{feature_names[y_col].capitalize()}")
 # ax.grid(True, which="major", linestyle="-", linewidth=0.5, alpha=0.6)
 # ax.grid(True, which="minor", linestyle="-", linewidth=0.4, alpha=0.3)
 # ax.set_axisbelow(True)
-pub_style.griddify() # griddify does all of the above!
+# pub_style.griddify() # griddify does all of the above!
 
 markers = ['o', 's', 'D']
 
@@ -109,5 +109,5 @@ ax.set_ylim(y_min - 0.5, y_max + 0.5)
 ax.legend()
 
 pub_style.label_panels(ax)
-# fig.savefig("pub-thumbs/fryingpan.svg")
-pub_style.show()
+fig.savefig("pub-thumbs/fryingpan.svg")
+# pub_style.show()
