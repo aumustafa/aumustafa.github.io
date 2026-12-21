@@ -48,12 +48,14 @@ strong {
   gap: 3rem;
   max-width: 990px;
   margin: 0 auto;
-  padding: 3rem 1.5rem 1rem; /* Was 3rem before */
+  padding: 3rem 1.5rem 1rem;
+  /* Was 3rem before */
 }
 
 .sidebar {
   flex: 0 0 330px;
-  position: static; /* whole page scrolls together, not sticky */
+  position: static;
+  /* whole page scrolls together, not sticky */
 }
 
 .content {
@@ -250,7 +252,8 @@ pre code {
   color: inherit;
   padding: 0;
   font-size: inherit;
-  line-height: normal; /* override the 1 from `code`, since pre needs breathing room across lines */
+  line-height: normal;
+  /* override the 1 from `code`, since pre needs breathing room across lines */
 }
 
 /* ---------------------------------------------------------
@@ -281,7 +284,8 @@ pre code {
   flex: 0 0 100%;
   scroll-snap-align: center;
   width: 100%;
-  max-width: 500px; /* keeps portrait from getting huge on wide "mobile" viewports */
+  max-width: 500px;
+  /* keeps portrait from getting huge on wide "mobile" viewports */
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: 4px;
@@ -317,7 +321,8 @@ pre code {
 
 .publications {
   margin-top: 0.5rem;
-  margin-bottom: 1.5rem; /* Alternative to publications + publications */
+  margin-bottom: 1.5rem;
+  /* Alternative to publications + publications */
 }
 
 .publications:last-child {
@@ -387,8 +392,7 @@ h2 {
 .pub-venue {
   font-size: 0.8rem;
   /* text-transform: uppercase; */
-  font-stretch: semi-condensed;
-  font-family: system-ui, sans-serif;
+  /* font-stretch: semi-condensed; */
   /* letter-spacing: 0.05em; */
   color: var(--muted-color);
   margin-bottom: 0;
@@ -445,7 +449,7 @@ h2 {
   font-size: 0.85em;
 }
 
-.api-entry > p {
+.api-entry>p {
   margin-bottom: 0.75rem;
 }
 
@@ -488,10 +492,12 @@ h2 {
 
 .disclaimer {
   font-size: 0.8rem;
-  line-height: 1.4;      /* small text reads better with a bit more leading than the 1.25 body default */
+  line-height: 1.4;
+  /* small text reads better with a bit more leading than the 1.25 body default */
   color: var(--muted-color);
   text-align: center;
-  text-wrap: balance;    /* evens out line lengths when it wraps */
+  text-wrap: balance;
+  /* evens out line lengths when it wraps */
   margin-top: 3rem;
   margin-bottom: 0;
 }
@@ -508,4 +514,6 @@ h2 {
   margin-bottom: 0;
 }
 
-.nobreak { white-space: nowrap; }
+.nobreak {
+  white-space: nowrap;
+}
